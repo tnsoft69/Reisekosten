@@ -139,3 +139,10 @@ button.big { min-height: 54px; font-size: 18px; }
 @media (min-width: 900px) {
   .content { max-width: 820px; }
 }
+
+/* Dezentes Wasserzeichen im Hintergrund */
+body::before { content: "tnSoft"; position: fixed; left: 50%; top: 50%; z-index: 0; pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-40deg); font-size: min(30vw, 260px); font-weight: 800; letter-spacing: .02em;
+  color: var(--text); opacity: .035; white-space: nowrap; user-select: none; -webkit-user-select: none; }
+#app { position: relative; z-index: 1; }
+.card { background: color-mix(in srgb, var(--surface) 94%, transparent); }
