@@ -1,0 +1,286 @@
+// Rechenlogik – 1:1 aus der Android-App übertragen (Calculator.kt, Rates.kt, Model.kt).
+import { FOREIGN_2025, FOREIGN_2026 } from './data.js';
+
+export const POSITIONS = {
+  PUBLIC_TRANSPORT: { section: '1a', label: 'Bahn, öffentliche Verkehrsmittel' },
+  TAXI: { section: '1c', label: 'Taxi' },
+  FUEL: { section: '1d', label: 'Tankbelege' },
+  HOTEL: { section: '2a', label: 'Hotelrechnungen' },
+  PHONE_POSTAGE: { section: '5', label: 'Telefon, Telefax, Porti' },
+  PARKING: { section: '5', label: 'Garage, Parkgebühren' },
+  OTHER: { section: '5', label: 'Sonstiges (z. B. Bewirtung)' },
+};
+export const POSITION_KEYS = Object.keys(POSITIONS);
+
+export const VEHICLES = { CAR: 'Pkw', OTHER: 'Motorrad/Motorroller/E-Bike u. a.' };
+
+// ------------------------------------------------------------------ Money / Dates
+export const Money = {
+  round: (v) => Math.round((v + Number.EPSILON) * 100) / 100,
+  format: (v) => (v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  /** Akzeptiert "12,50", "12.50", "1.234,56" und leere Eingaben (= 0). */
+  parse(text) {
+    const t = String(text ?? '').trim().replace(/\s/g, '').replace('€', '');
+    if (t === '') return 0;
+    const n = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+    const v = Number(n);
+    return Number.isFinite(v) ? v : null;
+  },
+};
+
+const pad = (n) => String(n).padStart(2, '0');
+export const Dates = {
+  today: () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; },
+  parse(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null;
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  },
+  display(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || '';
+    const [y, m, d] = s.split('-');
+    return `${d}.${m}.${y}`;
+  },
+  minutes(t) {
+    if (!/^\d{1,2}:\d{2}$/.test(t || '')) return null;
+    const [h, m] = t.split(':').map(Number);
+    return h * 60 + m;
+  },
+};
+
+// ------------------------------------------------------------------ Pauschalen
+export const FIRST_YEAR = 2014;
+export const LAST_VERIFIED_YEAR = 2026;
+export const selectableYears = () => {
+  const out = [];
+  for (let y = LAST_VERIFIED_YEAR + 1; y >= FIRST_YEAR; y--) out.push(y);
+  return out;
+};
+
+export function statusText(year) {
+  if (year > LAST_VERIFIED_YEAR) return `Für ${year} sind noch keine Werte hinterlegt – es gelten vorläufig die Werte von ${LAST_VERIFIED_YEAR}. Bitte prüfen.`;
+  if (year < FIRST_YEAR) return `Vor 2014 galt ein anderes Reisekostenrecht. Es werden die Werte von ${FIRST_YEAR} verwendet.`;
+  return null;
+}
+
+export function domesticRates(year) {
+  const y = Math.min(Math.max(year, FIRST_YEAR), LAST_VERIFIED_YEAR);
+  return y <= 2019
+    ? { year, mealSmall: 12, mealLarge: 24, breakfastCut: 4.8, lunchDinnerCut: 9.6, kmCar: 0.3, kmOther: 0.2, lodgingFlat: 20 }
+    : { year, mealSmall: 14, mealLarge: 28, breakfastCut: 5.6, lunchDinnerCut: 11.2, kmCar: 0.3, kmOther: 0.2, lodgingFlat: 20 };
+}
+
+const toRate = ([country, place, large, small, lodging]) => ({
+  country, place, large, small, lodging,
+  displayName: place ? `${country} – ${place}` : country,
+});
+const F2026 = FOREIGN_2026.map(toRate);
+const F2025 = FOREIGN_2025.map(toRate);
+
+export function foreignRates(year) {
+  if (year >= 2026) return F2026;
+  if (year === 2025) return F2025;
+  return [];
+}
+export function foreignSource(year) {
+  if (year >= 2026) return 'BMF-Schreiben vom 05.12.2025';
+  if (year === 2025) return 'BMF-Schreiben vom 02.12.2024';
+  return null;
+}
+
+// ------------------------------------------------------------------ Modell
+const emptyLine = () => ({ country: '', days: 0, ratePerDay: 0 });
+
+export function newTrip(traveler = '') {
+  const today = Dates.today();
+  return normalizeTrip({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+    traveler,
+    startDate: today,
+    endDate: today,
+    rateYear: Number(today.slice(0, 4)),
+    createdAt: Date.now(),
+  });
+}
+
+/** Ergänzt fehlende Felder (z. B. bei älteren Datensätzen). */
+export function normalizeTrip(t) {
+  return {
+    id: t.id,
+    traveler: '', destination: '', purpose: '', costCenter: '',
+    startDate: '', startTime: '', endDate: '', endTime: '',
+    rateYear: new Date().getFullYear(), abroad: false, country: '',
+    kmDriven: 0, vehicleType: 'CAR', kmRateOverride: null,
+    lodgingFlatNightsDomestic: 0, lodgingFlatNightsAbroad: 0, lodgingFlatRateAbroad: 0,
+    domOneDayTrips: 0, domArrivalDays: 0, domIntermediateDays: 0, domDepartureDays: 0,
+    breakfastsDomestic: 0, breakfastsAbroad: 0, breakfastAbroadRateOverride: null,
+    lunchDinnersDomestic: 0, lunchDinnersAbroad: 0,
+    advanceDate: '', advanceAmount: 0,
+    amountOverrides: {}, receipts: [],
+    createdAt: 0, signatureFile: null, signedAt: '', completedAt: '',
+    ...t,
+    foreignOneDay: { ...emptyLine(), ...(t.foreignOneDay || {}) },
+    foreignTravelDays: { ...emptyLine(), ...(t.foreignTravelDays || {}) },
+    foreignFullDays: { ...emptyLine(), ...(t.foreignFullDays || {}) },
+  };
+}
+
+// ------------------------------------------------------------------ Berechnung
+const R = Money.round;
+
+export function receiptSum(trip, position) {
+  return R(trip.receipts.filter((r) => r.position === position).reduce((a, r) => a + (r.amount || 0), 0));
+}
+
+/** Betrag einer Position: manueller Wert, sonst Summe der Belege. */
+export function amountOf(trip, position) {
+  const o = trip.amountOverrides?.[position];
+  return o != null ? R(o) : receiptSum(trip, position);
+}
+
+/** Verpflegungstage aus Reisebeginn und -ende (§ 9 Abs. 4a Satz 3 EStG). */
+export function dayCounts(trip) {
+  const sd = Dates.parse(trip.startDate);
+  const ed = Dates.parse(trip.endDate);
+  if (sd == null || ed == null || ed < sd) return null;
+  if (sd === ed) {
+    const st = Dates.minutes(trip.startTime);
+    const et = Dates.minutes(trip.endTime);
+    if (st == null || et == null) return null;
+    return { oneDay: et - st > 8 * 60 ? 1 : 0, arrival: 0, intermediate: 0, departure: 0 };
+  }
+  const between = Math.round((ed - sd) / 86400000);
+  return { oneDay: 0, arrival: 1, intermediate: between - 1, departure: 1 };
+}
+
+export function summarize(trip) {
+  const r = domesticRates(trip.rateYear);
+  const kmRate = trip.kmRateOverride ?? (trip.vehicleType === 'CAR' ? r.kmCar : r.kmOther);
+
+  const publicTransport = amountOf(trip, 'PUBLIC_TRANSPORT');
+  const car = R(trip.kmDriven * kmRate);
+  const taxi = amountOf(trip, 'TAXI');
+  const fuel = amountOf(trip, 'FUEL');
+  const travelTotal = R(publicTransport + car + taxi + fuel);
+
+  const hotel = amountOf(trip, 'HOTEL');
+  const lodgingFlat = R(trip.lodgingFlatNightsDomestic * r.lodgingFlat + trip.lodgingFlatNightsAbroad * trip.lodgingFlatRateAbroad);
+  const lodgingTotal = R(hotel + lodgingFlat);
+
+  const domOneDay = R(trip.domOneDayTrips * r.mealSmall);
+  const domArrival = R(trip.domArrivalDays * r.mealSmall);
+  const domIntermediate = R(trip.domIntermediateDays * r.mealLarge);
+  const domDeparture = R(trip.domDepartureDays * r.mealSmall);
+  const domMultiTotal = R(domArrival + domIntermediate + domDeparture);
+  const domTotal = R(domOneDay + domMultiTotal);
+
+  const line = (l) => R(l.days * l.ratePerDay);
+  const foreignOneDay = line(trip.foreignOneDay);
+  const foreignTravelDays = line(trip.foreignTravelDays);
+  const foreignFullDays = line(trip.foreignFullDays);
+  const foreignTotal = R(foreignOneDay + foreignTravelDays + foreignFullDays);
+
+  const phone = amountOf(trip, 'PHONE_POSTAGE');
+  const parking = amountOf(trip, 'PARKING');
+  const other = amountOf(trip, 'OTHER');
+  const incidentalTotal = R(phone + parking + other);
+
+  const grossTotal = R(travelTotal + lodgingTotal + domTotal + foreignTotal + incidentalTotal);
+
+  const foreignLarge = trip.foreignFullDays.ratePerDay;
+  const breakfastAbroadRate = trip.breakfastAbroadRateOverride ?? R(foreignLarge * 0.2);
+  const lunchDinnerAbroadRate = R(foreignLarge * 0.4);
+
+  const cutBreakfastDomestic = R(trip.breakfastsDomestic * r.breakfastCut);
+  const cutBreakfastAbroad = R(trip.breakfastsAbroad * breakfastAbroadRate);
+  const cutLunchDinnerDomestic = R(trip.lunchDinnersDomestic * r.lunchDinnerCut);
+  const cutLunchDinnerAbroad = R(trip.lunchDinnersAbroad * lunchDinnerAbroadRate);
+  // Die Kürzung darf die Verpflegungspauschalen nicht übersteigen.
+  const cutTotal = R(Math.min(cutBreakfastDomestic + cutBreakfastAbroad + cutLunchDinnerDomestic + cutLunchDinnerAbroad, domTotal + foreignTotal));
+
+  const advance = R(Math.max(0, trip.advanceAmount));
+  const payout = R(grossTotal - cutTotal - advance);
+
+  return {
+    rates: r, kmRate,
+    publicTransport, car, taxi, fuel, travelTotal,
+    hotel, lodgingFlat, lodgingTotal,
+    domOneDay, domArrival, domIntermediate, domDeparture, domMultiTotal, domTotal,
+    foreignOneDay, foreignTravelDays, foreignFullDays, foreignTotal,
+    phone, parking, other, incidentalTotal,
+    grossTotal,
+    breakfastAbroadRate, lunchDinnerAbroadRate,
+    cutBreakfastDomestic, cutBreakfastAbroad, cutLunchDinnerDomestic, cutLunchDinnerAbroad, cutTotal,
+    advance, payout,
+  };
+}
+
+function applyDomesticDays(trip, c) {
+  return { ...trip, domOneDayTrips: c.oneDay, domArrivalDays: c.arrival, domIntermediateDays: c.intermediate, domDepartureDays: c.departure };
+}
+
+function applyForeignDays(trip, c, rate) {
+  const country = rate?.displayName ?? null;
+  const upd = (l, days, value, always = false) => ({
+    ...l,
+    country: (days > 0 || always) && country != null ? country : l.country,
+    days,
+    ratePerDay: (days > 0 || always) && value != null ? value : l.ratePerDay,
+  });
+  return {
+    ...trip,
+    foreignOneDay: upd(trip.foreignOneDay, c.oneDay, rate?.small),
+    foreignTravelDays: upd(trip.foreignTravelDays, c.arrival + c.departure, rate?.small),
+    // 24-Std.-Satz immer übernehmen: Grundlage der Kürzung für gestellte Mahlzeiten
+    foreignFullDays: upd(trip.foreignFullDays, c.intermediate, rate?.large, true),
+  };
+}
+
+/** Überträgt die Verpflegungstage aus der Reisezeit nach Punkt 3 bzw. 4. */
+export function applyAutoDays(trip) {
+  const c = dayCounts(trip);
+  if (!c) return trip;
+  const none = { oneDay: 0, arrival: 0, intermediate: 0, departure: 0 };
+  if (!trip.abroad) {
+    const t = applyDomesticDays(trip, c);
+    return {
+      ...t,
+      foreignOneDay: { ...t.foreignOneDay, days: 0 },
+      foreignTravelDays: { ...t.foreignTravelDays, days: 0 },
+      foreignFullDays: { ...t.foreignFullDays, days: 0 },
+    };
+  }
+  const name = trip.country.trim().toLowerCase();
+  const rate = foreignRates(trip.rateYear).find((x) => x.displayName.toLowerCase() === name);
+  const t = applyForeignDays(applyDomesticDays(trip, none), c, rate);
+  if (rate || !trip.country.trim()) return t;
+  const named = (l, always = false) => (l.days > 0 || always ? { ...l, country: trip.country } : l);
+  return {
+    ...t,
+    foreignOneDay: named(t.foreignOneDay),
+    foreignTravelDays: named(t.foreignTravelDays),
+    foreignFullDays: named(t.foreignFullDays, true),
+  };
+}
+
+export const receiptsWithoutPhoto = (trip, position = null) =>
+  trip.receipts.filter((r) => (position == null || r.position === position) && !r.photoFile).length;
+
+export const missingReceipt = (trip, position) =>
+  amountOf(trip, position) !== 0 && !trip.receipts.some((r) => r.position === position);
+
+export function lastLicensePlate(trip) {
+  for (let i = trip.receipts.length - 1; i >= 0; i--) if (trip.receipts[i].licensePlate?.trim()) return trip.receipts[i].licensePlate;
+  return '';
+}
+
+/** Vorschläge: zuerst bereits verwendete Orte, dann Anfang, dann enthalten. */
+export function suggest(query, used, all, limit = 12) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...new Set(used)].slice(0, limit);
+  const seen = new Set();
+  const pool = [...used, ...all].filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const starts = pool.filter((x) => x.toLowerCase().startsWith(q));
+  const contains = pool.filter((x) => !x.toLowerCase().startsWith(q) && x.toLowerCase().includes(q));
+  return [...starts, ...contains].filter((x) => x.toLowerCase() !== q).slice(0, limit);
+}
