@@ -355,8 +355,7 @@ function layout(surface, trip, images) {
 }
 
 export function pdfFileName(trip) {
-  const dest = (trip.destination || 'Reise').replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, '_').slice(0, 40);
-  return `Reisekosten_${dest}_${trip.startDate}.pdf`;
+  return `Reise_${Dates.display(trip.endDate || trip.startDate || Dates.today())}.pdf`;
 }
 
 /** Erzeugt das PDF als Blob. */

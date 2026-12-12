@@ -117,7 +117,7 @@ export function normalizeTrip(t) {
     lunchDinnersDomestic: 0, lunchDinnersAbroad: 0,
     advanceDate: '', advanceAmount: 0,
     amountOverrides: {}, receipts: [],
-    createdAt: 0, signatureFile: null, signedAt: '', completedAt: '',
+    createdAt: 0, signatureFile: null, signedAt: '', completedAt: '', paymentReceivedAt: '',
     ...t,
     foreignOneDay: { ...emptyLine(), ...(t.foreignOneDay || {}) },
     foreignTravelDays: { ...emptyLine(), ...(t.foreignTravelDays || {}) },

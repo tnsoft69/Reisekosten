@@ -29,22 +29,47 @@ async function shrinkPhoto(file) {
   return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
 }
 
-async function sharePdf(trip) {
-  const blob = await exportPdf(trip);
-  const name = pdfFileName(trip);
-  const file = new File([blob], name, { type: 'application/pdf' });
+/** Teilen-Menü bzw. Download. Muss direkt aus einem Fingertipp heraus aufgerufen werden (iOS). */
+function shareFile(file, title) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: `Reisekostenabrechnung ${trip.destination}` });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
+    return navigator.share({ files: [file], title }).catch((e) => { if (e.name !== 'AbortError') toast(`Teilen fehlgeschlagen: ${e.message}`); });
   }
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return Promise.resolve();
+}
+
+/**
+ * PDF erstellen, Datenschutz-Hinweis zeigen und erst nach Bestätigung teilen/speichern.
+ * Liefert [Dialog, start(trip, onShared)].
+ */
+function usePdfShare() {
+  const [state, setState] = useState(null); // { trip, file, error, onShared }
+  const start = (trip, onShared) => {
+    const job = { trip, file: null, error: null, onShared };
+    setState(job);
+    exportPdf(trip)
+      .then((blob) => setState((s) => (s && s.trip === trip ? { ...s, file: new File([blob], pdfFileName(trip), { type: 'application/pdf' }) } : s)))
+      .catch((e) => setState((s) => (s && s.trip === trip ? { ...s, error: e.message } : s)));
+  };
+  const close = () => setState(null);
+  const dialog = state && html`<${Modal} title="Hinweis zum Datenschutz" onClose=${close}
+    actions=${html`<button class="text" onClick=${close}>Abbrechen</button>
+      <button class="primary" disabled=${!state.file} onClick=${() => {
+        const { file, trip, onShared } = state;
+        close();
+        shareFile(file, `Reisekostenabrechnung ${trip.destination}`);
+        onShared?.();
+      }}>${state.file ? 'Verstanden – PDF speichern/teilen' : 'PDF wird erstellt …'}</button>`}>
+    <p>Die Reisekostenabrechnung enthält <b>personenbezogene Daten</b> (z. B. Name, Reisedaten, Belege und Unterschrift).</p>
+    <p>Der Versand über das Internet, etwa per E-Mail oder Messenger, ist <b>nicht sicher</b>. Unbefugte könnten die Daten mitlesen.</p>
+    <p>Sie sind selbst dafür verantwortlich, wie und an wen Sie die Datei weitergeben.</p>
+    ${state.error && html`<p class="err">PDF-Export fehlgeschlagen: ${state.error}</p>`}
+    <p class="small muted">Dateiname: ${pdfFileName(state.trip)}</p>
+  </${Modal}>`;
+  return [dialog, start];
 }
 
 function useBlobUrl(name) {
@@ -153,19 +178,14 @@ function Modal({ title, onClose, children, actions, wide }) {
 function BackupDialog({ onClose, onImported }) {
   const fileRef = useRef();
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const [file, setFile] = useState(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  // Sicherung vorbereiten, dann per Fingertipp teilen (iOS verlangt den Tipp direkt vor dem Teilen)
+  const prepare = async () => {
     setBusy(true);
     try {
       const blob = await DB.exportBackup();
-      const name = `Reisekosten-Sicherung_${Dates.today()}.json`;
-      const file = new File([blob], name, { type: 'application/json' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Reisekosten-Sicherung' }); } catch (e) { if (e.name !== 'AbortError') throw e; }
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      }
+      setFile(new File([blob], `Reisekosten-Komplettsicherung_${Dates.display(Dates.today())}.json`, { type: 'application/json' }));
     } catch (e) { toast(`Sicherung fehlgeschlagen: ${e.message}`); }
     setBusy(false);
   };
@@ -173,19 +193,28 @@ function BackupDialog({ onClose, onImported }) {
     const f = e.target.files?.[0]; e.target.value = '';
     if (!f) return;
     setBusy(true);
-    try { const n = await DB.importBackup(f); toast(`${n} Abrechnung(en) eingelesen`); onImported(); onClose(); }
-    catch (err) { toast(`Einlesen fehlgeschlagen: ${err.message}`); }
+    try { const n = await DB.importBackup(f); toast(`${n} Abrechnung(en) wiederhergestellt`); onImported(); onClose(); }
+    catch (err) { toast(`Wiederherstellen fehlgeschlagen: ${err.message}`); }
     setBusy(false);
   };
-  return html`<${Modal} title="Datensicherung" onClose=${onClose} actions=${html`<button class="text" onClick=${onClose}>Schließen</button>`}>
-    <p class="hint">Die Abrechnungen und Belegfotos liegen nur auf diesem Gerät. Erstellen Sie ab und zu eine Sicherung (z. B. in „Dateien“ oder iCloud Drive), damit nichts verloren geht und Sie die Daten auf ein anderes Gerät übertragen können.</p>
-    <button class="primary full" disabled=${busy} onClick=${save}>${busy ? 'Bitte warten …' : 'Sicherung erstellen'}</button>
-    <button class="outline full" disabled=${busy} onClick=${() => fileRef.current.click()}>Sicherung einlesen</button>
+  return html`<${Modal} title="Komplettsicherung" onClose=${onClose} actions=${html`<button class="text" onClick=${onClose}>Schließen</button>`}>
+    <p class="hint">Sichert alle Abrechnungen mit Belegfotos und Unterschriften in einer Datei. Speichern Sie sie z. B. in „Dateien“ oder iCloud Drive. Damit lassen sich die Daten wiederherstellen oder auf ein neues Gerät übertragen.</p>
+    <p class="hint">Die Datei enthält personenbezogene Daten. Bitte sicher aufbewahren und nicht unverschlüsselt per E-Mail versenden.</p>
+    ${file
+      ? html`<button class="primary full" onClick=${() => shareFile(file, 'Reisekosten-Komplettsicherung')}>Sicherung speichern/teilen</button>
+          <p class="small muted">${file.name} · ${(file.size / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB</p>`
+      : html`<button class="primary full" disabled=${busy} onClick=${prepare}>${busy ? 'Bitte warten …' : 'Komplettsicherung erstellen'}</button>`}
+    <button class="outline full" disabled=${busy} onClick=${() => setConfirmRestore(true)}>Sicherung wiederherstellen</button>
     <input ref=${fileRef} type="file" accept="application/json,.json" hidden onChange=${load} />
+    ${confirmRestore && html`<${Modal} title="Sicherung wiederherstellen?" onClose=${() => setConfirmRestore(false)}
+      actions=${html`<button class="text" onClick=${() => setConfirmRestore(false)}>Abbrechen</button>
+        <button class="primary" onClick=${() => { setConfirmRestore(false); fileRef.current.click(); }}>Datei auswählen</button>`}>
+      <p>Die Abrechnungen aus der Sicherung werden übernommen. Abrechnungen, die es schon gibt, werden durch den Stand aus der Sicherung ersetzt. Andere Abrechnungen bleiben erhalten.</p>
+    </${Modal}>`}
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -197,13 +226,13 @@ function InfoDialog({ onClose }) {
     <ul class="info">
       <li>Wird die App vom Home-Bildschirm gelöscht, löscht iOS auch alle Daten.</li>
       <li>Safari und die App auf dem Home-Bildschirm haben getrennte Speicher. Starten Sie die App immer über das Symbol auf dem Home-Bildschirm.</li>
-      <li>Erstellen Sie regelmäßig eine Sicherung über das Symbol ⛁ oben rechts, z. B. in „Dateien“ oder iCloud Drive. Damit können Sie die Daten auch auf ein neues Gerät übertragen.</li>
+      <li>Erstellen Sie regelmäßig eine Komplettsicherung (Knopf unten in der Übersicht oder Symbol ⛁ oben rechts), z. B. in „Dateien“ oder iCloud Drive. Damit können Sie die Daten auch auf ein neues Gerät übertragen.</li>
     </ul>
     <p class="copyright">Version ${APP_VERSION} · © ${new Date().getFullYear()} tnSoft</p>
   </${Modal}>`;
 }
 
-function TripList({ trips, onOpen, onNew, onDelete, onReload }) {
+function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived }) {
   const [toDelete, setToDelete] = useState(null);
   const [backup, setBackup] = useState(false);
   const [info, setInfo] = useState(() => !localStorage.getItem('infoSeen'));
@@ -211,7 +240,7 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload }) {
   return html`<div class="screen">
     <header class="bar"><h1>Reisekostenabrechnungen</h1>
       <button class="icon-btn info-btn" aria-label="Hinweise" onClick=${() => setInfo(true)}>ⓘ</button>
-      <button class="icon-btn" aria-label="Datensicherung" onClick=${() => setBackup(true)}>⛁</button></header>
+      <button class="icon-btn" aria-label="Komplettsicherung" onClick=${() => setBackup(true)}>⛁</button></header>
     ${info && html`<${InfoDialog} onClose=${closeInfo} />`}
     ${backup && html`<${BackupDialog} onClose=${() => setBackup(false)} onImported=${onReload} />`}
     <main class="content">
@@ -228,10 +257,16 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload }) {
             <div class="small ${ok ? 'ok' : missing > 0 ? 'warnc' : ''}">${ok ? '✓' : missing > 0 ? '⚠' : '🧾'} ${t.receipts.length} Beleg(e)${missing > 0 ? ` · ${missing} fehlend` : ''}</div>
             <div class="medium">Auszahlung: ${Money.format(s.payout)} €</div>
             <div class="small ${t.completedAt ? 'ok' : 'muted'}">${t.completedAt ? `Fertiggestellt am ${Dates.display(t.completedAt)}` : 'In Bearbeitung'}</div>
+            <label class="received ${t.paymentReceivedAt ? 'on' : ''}" onClick=${(e) => e.stopPropagation()}>
+              <input type="checkbox" checked=${!!t.paymentReceivedAt}
+                onChange=${(e) => onReceived(t.id, e.target.checked ? Dates.today() : '')} />
+              ${t.paymentReceivedAt ? `Betrag erhalten am ${Dates.display(t.paymentReceivedAt)}` : 'Betrag erhalten'}
+            </label>
           </div>
           <button class="icon-btn" aria-label="Löschen" onClick=${(e) => { e.stopPropagation(); setToDelete(t); }}>🗑</button>
         </div>`;
       })}
+      <button class="outline full backup-btn" onClick=${() => setBackup(true)}>⛁ Komplettsicherung</button>
       <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
     <button class="fab" onClick=${onNew}>＋ Neue Reise</button>
@@ -396,12 +431,12 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
   const tableNames = (foreignRates.length ? foreignRates : C.foreignRates(C.LAST_VERIFIED_YEAR)).map((x) => x.displayName);
   const counts = C.dayCounts(trip);
 
-  const share = async (t) => {
-    setBusy(true);
-    try { await sharePdf(t); } catch (e) { toast(`PDF-Export fehlgeschlagen: ${e.message}`); }
-    setBusy(false);
+  const [pdfDialog, startPdf] = usePdfShare();
+  const share = (t) => startPdf(t);
+  const finish = () => {
+    const done = { ...trip, completedAt: Dates.today() };
+    startPdf(done, () => set((t) => ({ ...t, completedAt: done.completedAt })));
   };
-  const finish = () => { const done = { ...trip, completedAt: Dates.today() }; set(() => done); share(done); };
 
   const sd = Dates.parse(trip.startDate), ed = Dates.parse(trip.endDate);
   const oneDay = sd != null && sd === ed;
@@ -585,6 +620,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
       <button class="tonal" onClick=${() => onReceipts(null)}>🧾 ${trip.receipts.length}</button>
     </footer>
 
+    ${pdfDialog}
     ${confirmFinish && html`<${Modal} title="Noch nicht unterschrieben" onClose=${() => setConfirmFinish(false)}
       actions=${html`<button class="text" onClick=${() => setConfirmFinish(false)}>Zurück</button>
         <button class="text" onClick=${() => { setConfirmFinish(false); finish(); }}>Ohne Signatur fertigstellen</button>`}>
@@ -734,6 +770,7 @@ function Preview({ trip, onBack }) {
   const [pages, setPages] = useState(null);
   const [error, setError] = useState(null);
   const box = useRef();
+  const [pdfDialog, startPdf] = usePdfShare();
   useEffect(() => {
     let alive = true;
     previewPages(trip, Math.min(3, (window.devicePixelRatio || 1) * 1.5))
@@ -753,13 +790,14 @@ function Preview({ trip, onBack }) {
     <header class="bar">
       <button class="icon-btn back" aria-label="Zurück" onClick=${onBack}>‹</button>
       <h1>PDF-Vorschau${pages && html`<small>${pages.length} Seite(n)</small>`}</h1>
-      <button class="icon-btn" aria-label="Als PDF teilen" onClick=${() => sharePdf(trip).catch((e) => toast(e.message))}>⇪</button>
+      <button class="icon-btn" aria-label="Als PDF teilen" onClick=${() => startPdf(trip)}>⇪</button>
     </header>
     <main class="content preview">
       ${!pages && !error && html`<p class="empty">Vorschau wird erstellt …</p>`}
       ${error && html`<p class="empty err">Vorschau fehlgeschlagen: ${error}</p>`}
       <div ref=${box}></div>
     </main>
+    ${pdfDialog}
   </div>`;
 }
 
@@ -808,6 +846,7 @@ function App() {
       return html`<${Preview} trip=${trip} onBack=${back} />`;
     default:
       return html`<${TripList} trips=${trips}
+        onReceived=${(id, date) => update(id, (t) => ({ ...t, paymentReceivedAt: date }))}
         onReload=${() => DB.loadAll().then((t) => { latest.current = t; setTrips(t); })}
         onOpen=${(id) => go({ name: 'edit', id })}
         onNew=${() => {
