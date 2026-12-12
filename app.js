@@ -185,12 +185,34 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
+const APP_VERSION = '1.3';
+
+function InfoDialog({ onClose }) {
+  return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
+    <h3 class="sub">Wo sind meine Daten gespeichert?</h3>
+    <p>Alle Abrechnungen, Belegfotos und Unterschriften werden <b>ausschließlich auf diesem Gerät</b> gespeichert.
+      Es gibt kein Benutzerkonto und keinen Server. Die App überträgt keine Daten ins Internet.</p>
+    <p>Daten verlassen das Gerät nur, wenn Sie selbst ein PDF teilen oder eine Sicherung erstellen.</p>
+    <h3 class="sub">Bitte beachten</h3>
+    <ul class="info">
+      <li>Wird die App vom Home-Bildschirm gelöscht, löscht iOS auch alle Daten.</li>
+      <li>Safari und die App auf dem Home-Bildschirm haben getrennte Speicher. Starten Sie die App immer über das Symbol auf dem Home-Bildschirm.</li>
+      <li>Erstellen Sie regelmäßig eine Sicherung über das Symbol ⛁ oben rechts, z. B. in „Dateien“ oder iCloud Drive. Damit können Sie die Daten auch auf ein neues Gerät übertragen.</li>
+    </ul>
+    <p class="copyright">Version ${APP_VERSION} · © ${new Date().getFullYear()} tnSoft</p>
+  </${Modal}>`;
+}
+
 function TripList({ trips, onOpen, onNew, onDelete, onReload }) {
   const [toDelete, setToDelete] = useState(null);
   const [backup, setBackup] = useState(false);
+  const [info, setInfo] = useState(() => !localStorage.getItem('infoSeen'));
+  const closeInfo = () => { localStorage.setItem('infoSeen', '1'); setInfo(false); };
   return html`<div class="screen">
     <header class="bar"><h1>Reisekostenabrechnungen</h1>
+      <button class="icon-btn info-btn" aria-label="Hinweise" onClick=${() => setInfo(true)}>ⓘ</button>
       <button class="icon-btn" aria-label="Datensicherung" onClick=${() => setBackup(true)}>⛁</button></header>
+    ${info && html`<${InfoDialog} onClose=${closeInfo} />`}
     ${backup && html`<${BackupDialog} onClose=${() => setBackup(false)} onImported=${onReload} />`}
     <main class="content">
       ${trips.length === 0 && html`<p class="empty">Noch keine Abrechnungen.<br/>Mit „Neue Reise“ eine Reisekostenabrechnung anlegen.</p>`}

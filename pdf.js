@@ -183,8 +183,8 @@ function layout(surface, trip, images) {
   const newPage = () => { pageNo++; surface.newPage(); y = TOP; };
   const finishPage = () => {
     v.line(LEFT, H - 34, RIGHT, H - 34, STROKE.hair);
-    v.text(fit(footer, RIGHT - LEFT - 60, P.small), LEFT, H - 22, P.small);
-    const pg = `Seite ${pageNo}`;
+    v.text(fit(footer, RIGHT - LEFT - 150, P.small), LEFT, H - 22, P.small);
+    const pg = `© ${new Date().getFullYear()} tnSoft  ·  Seite ${pageNo}`;
     v.text(pg, RIGHT - v.measure(pg, P.small), H - 22, P.small);
     surface.endPage();
   };
