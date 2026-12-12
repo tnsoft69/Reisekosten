@@ -24,9 +24,6 @@ const P = {
   muted: { size: 8.5, bold: false, color: MUTED },
   colHead: { size: 7.5, bold: true, color: MUTED },
 };
-// Dezentes Wasserzeichen auf jeder Seite (diagonal, sehr hellgrau, unter dem Inhalt)
-const WATERMARK = { text: 'tnSoft', size: 110, color: [236, 236, 236], angle: 40 };
-
 const STROKE = {
   dots: { color: DOTS, width: 0.6, dash: [0.6, 2.2] },
   dotted: { color: BLACK, width: 0.6, dash: [1, 2] },
@@ -42,18 +39,7 @@ class PdfSurface {
     this.doc = new jsPDF({ unit: 'pt', format: [W, H], compress: true });
     this.first = true;
   }
-  newPage() {
-    if (!this.first) this.doc.addPage([W, H]);
-    this.first = false;
-    const d = this.doc, m = WATERMARK;
-    d.setFont('helvetica', 'bold'); d.setFontSize(m.size); d.setTextColor(...m.color);
-    const w = d.getTextWidth(m.text), a = (m.angle * Math.PI) / 180;
-    // Textmitte auf die Seitenmitte legen (h = Höhe der Großbuchstaben)
-    const h = m.size * 0.72;
-    const cx = W / 2 - (w / 2) * Math.cos(a) + (h / 2) * Math.sin(a);
-    const cy = H / 2 + (w / 2) * Math.sin(a) + (h / 2) * Math.cos(a);
-    d.text(m.text, cx, cy, { angle: m.angle });
-  }
+  newPage() { if (!this.first) this.doc.addPage([W, H]); this.first = false; }
   endPage() {}
   font(p, size) { this.doc.setFont('helvetica', p.bold ? 'bold' : 'normal'); this.doc.setFontSize(size); }
   measure(t, p, size = p.size) { this.font(p, size); return this.doc.getTextWidth(t); }
@@ -78,13 +64,6 @@ class CanvasSurface {
     const ctx = c.getContext('2d');
     ctx.scale(this.scale, this.scale);
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-    const m = WATERMARK;
-    ctx.save();
-    ctx.translate(W / 2, H / 2); ctx.rotate((-m.angle * Math.PI) / 180);
-    ctx.font = `bold ${m.size}px Helvetica, Arial, sans-serif`; ctx.fillStyle = `rgb(${m.color})`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(m.text, 0, 0);
-    ctx.restore();
     ctx.textBaseline = 'alphabetic';
     this.ctx = ctx; this.pages.push(c);
   }

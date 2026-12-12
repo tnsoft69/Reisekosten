@@ -210,6 +210,7 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload }) {
           <button class="icon-btn" aria-label="Löschen" onClick=${(e) => { e.stopPropagation(); setToDelete(t); }}>🗑</button>
         </div>`;
       })}
+      <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
     <button class="fab" onClick=${onNew}>＋ Neue Reise</button>
     ${toDelete && html`<${Modal} title="Abrechnung löschen?" onClose=${() => setToDelete(null)}
@@ -551,6 +552,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
       <button class="primary full big" disabled=${busy} onClick=${() => (trip.signatureFile ? finish() : setConfirmFinish(true))}>
         ${busy ? 'PDF wird erstellt …' : '✓ Fertigstellen'}</button>
       <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail).</${Hint}>
+      <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
 
     <footer class="bottom">

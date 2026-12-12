@@ -1,5 +1,5 @@
 // Offline-Betrieb: alle App-Dateien werden auf dem Gerät zwischengespeichert.
-const VERSION = 'reisekosten-web-1.1';
+const VERSION = 'reisekosten-web-1.2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'calc.js', 'db.js', 'pdf.js', 'data.js',
   'vendor/preact-htm.js', 'vendor/jspdf.umd.min.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
