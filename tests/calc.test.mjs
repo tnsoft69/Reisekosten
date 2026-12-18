@@ -28,6 +28,14 @@ const tests = {
     assert.equal(ab.domArrivalDays, 0); assert.equal(ab.foreignTravelDays.days, 2); assert.equal(ab.foreignFullDays.days, 2); eq(ab.foreignFullDays.ratePerDay, 50); eq(ab.foreignTravelDays.ratePerDay, 33); assert.equal(ab.foreignFullDays.country, 'Österreich');
     const one = trip(2026, { startDate: '2026-05-04', endDate: '2026-05-04', domOneDayTrips: 1 }); assert.deepEqual(C.applyAutoDays(one), one);
   },
+  foreignPlainName() {
+    assert.equal(C.findForeign(2026, 'frankreich').displayName, 'Frankreich – im Übrigen');
+    assert.equal(C.findForeign(2026, ' Österreich ').displayName, 'Österreich');
+    assert.equal(C.findForeign(2026, 'Rom').displayName, 'Italien – Rom');
+    assert.equal(C.findForeign(2026, 'Vereinigte Staaten (USA)'), null);
+    const t = C.applyAutoDays(trip(2026, { startDate: '2026-05-04', endDate: '2026-05-06', abroad: true, country: 'Frankreich' }));
+    eq(t.foreignFullDays.ratePerDay, 53); eq(t.foreignTravelDays.ratePerDay, 36); eq(C.summarize(t).foreignTotal, 125);
+  },
 };
 let fail = 0;
 for (const [n, f] of Object.entries(tests)) { try { f(); console.log('ok  ', n); } catch (e) { fail++; console.log('FAIL', n, e.message); } }

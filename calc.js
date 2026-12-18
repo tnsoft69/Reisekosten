@@ -236,7 +236,25 @@ function applyForeignDays(trip, c, rate) {
   };
 }
 
-/** Überträgt die Verpflegungstage aus der Reisezeit nach Punkt 3 bzw. 4. */
+/**
+ * Sucht den Pauschbetrag zu einer Eingabe wie „Frankreich“, „Österreich“ oder „Rom“.
+ * Bei Ländern mit mehreren Orten gilt ohne genauere Angabe der Satz „im Übrigen“.
+ */
+export function findForeign(year, name) {
+  const q = (name || '').trim().toLowerCase();
+  if (!q) return null;
+  const list = foreignRates(year);
+  const exact = list.find((x) => x.displayName.toLowerCase() === q);
+  if (exact) return exact;
+  const same = list.filter((x) => x.country.toLowerCase() === q);
+  if (same.length === 1) return same[0];
+  const rest = same.find((x) => (x.place || '').toLowerCase() === 'im übrigen');
+  if (rest) return rest;
+  const byPlace = list.filter((x) => x.place && x.place.split(/[ ,]/).some((w) => w.toLowerCase() === q));
+  return byPlace.length === 1 ? byPlace[0] : null;
+}
+
+/** Überträgt die Verpflegungstage aus der Reisezeit nach Punkt 1 (Inland) bzw. 2 (Ausland). */
 export function applyAutoDays(trip) {
   const c = dayCounts(trip);
   if (!c) return trip;
@@ -250,8 +268,7 @@ export function applyAutoDays(trip) {
       foreignFullDays: { ...t.foreignFullDays, days: 0 },
     };
   }
-  const name = trip.country.trim().toLowerCase();
-  const rate = foreignRates(trip.rateYear).find((x) => x.displayName.toLowerCase() === name);
+  const rate = findForeign(trip.rateYear, trip.country);
   const t = applyForeignDays(applyDomesticDays(trip, none), c, rate);
   if (rate || !trip.country.trim()) return t;
   const named = (l, always = false) => (l.days > 0 || always ? { ...l, country: trip.country } : l);

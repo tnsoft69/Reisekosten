@@ -214,7 +214,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -469,8 +469,14 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
           suggestions=${(q) => C.suggest(q, used, [...GERMAN_CITIES, ...FOREIGN_CITIES])} />
         <${Chips} options=${[[false, 'Inland'], [true, 'Ausland']]} value=${trip.abroad} onChange=${(v) => setAuto((t) => ({ ...t, abroad: v }))} />
         ${trip.abroad && html`<${SuggestField} label="Reiseland" value=${trip.country}
-          onValue=${(v) => set((t) => ({ ...t, country: v }))} onPick=${(v) => setAuto((t) => ({ ...t, country: v }))}
+          onValue=${(v) => setAuto((t) => ({ ...t, country: v }))} onPick=${(v) => setAuto((t) => ({ ...t, country: v }))}
           suggestions=${(q) => C.suggest(q, [], [...tableNames, ...OTHER_COUNTRIES])} />`}
+        ${trip.abroad && trip.country.trim() && (() => {
+          const found = C.findForeign(trip.rateYear, trip.country);
+          return found
+            ? html`<${Hint}>Pauschbetrag ${found.displayName}: ${Money.format(found.large)} € (24 Std.), ${Money.format(found.small)} € (An-/Abreise, >8 Std.)</${Hint}>`
+            : html`<p class="hint warn">Für „${trip.country}“ ist für ${trip.rateYear} kein Pauschbetrag hinterlegt (hinterlegt sind die europäischen Länder). Bitte den Betrag lt. BMF-Tabelle in Punkt 2 eintragen.</p>`;
+        })()}
         <${TextField} label="Reisezweck" value=${trip.purpose} onValue=${(v) => set((t) => ({ ...t, purpose: v }))} />
         <${TextField} label="Kostenstelle" value=${trip.costCenter} caps onValue=${(v) => set((t) => ({ ...t, costCenter: v }))} />
         <${Sub}>Reisezeit</${Sub}>
@@ -491,12 +497,41 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         ${C.statusText(trip.rateYear) && html`<${Hint} warn>${C.statusText(trip.rateYear)}</${Hint}>`}
         <${Hint}>Inland ${trip.rateYear}: ${Money.format(r.mealSmall)} € (>8 Std./An-/Abreise), ${Money.format(r.mealLarge)} € (24 Std.), Frühstück –${Money.format(r.breakfastCut)} €, Mittag/Abend –${Money.format(r.lunchDinnerCut)} €, Pkw ${Money.format(r.kmCar)} €/km</${Hint}>
         <${Hint}>${counts == null
-          ? `Verpflegungspauschalen: Beginn und Ende (bei eintägigen Reisen mit Uhrzeit) eintragen – sie werden dann automatisch in Punkt ${trip.abroad ? 4 : 3} übernommen.`
-          : `Verpflegungspauschalen werden automatisch aus der Reisezeit in Punkt ${trip.abroad ? 4 : 3} übernommen und können dort geändert werden.`}</${Hint}>
+          ? `Verpflegungspauschalen: Beginn und Ende (bei eintägigen Reisen mit Uhrzeit) eintragen – sie werden dann automatisch in Punkt ${trip.abroad ? 2 : 1} übernommen.`
+          : `Verpflegungspauschalen werden automatisch aus der Reisezeit in Punkt ${trip.abroad ? 2 : 1} übernommen und können dort geändert werden.`}</${Hint}>
         ${counts && html`<button class="text" onClick=${() => set((t) => C.applyAutoDays(t))}>Tage neu aus Reisezeit berechnen</button>`}
       </${Section}>
 
-      <${Section} title="1. Fahrtkosten" icon="🚗">
+      ${!trip.abroad || s.domTotal !== 0 || expand3 ? html`
+        <${Section} title="1. Verpflegungsmehraufwand Inland" icon="🍽">
+          ${!trip.abroad && counts && html`<${Hint}>Automatisch aus der Reisezeit übernommen – Tage können geändert werden.</${Hint}>`}
+          ${(!multiDay || trip.domOneDayTrips > 0) && html`<${Sub}>Eintägige Reise</${Sub}>
+            <${DaysRow} label="Abwesenheit mehr als 8 Std." days=${trip.domOneDayTrips} rate=${r.mealSmall} amount=${s.domOneDay} onDays=${(v) => set((t) => ({ ...t, domOneDayTrips: v }))} />`}
+          ${(!oneDay || trip.domArrivalDays + trip.domIntermediateDays + trip.domDepartureDays > 0) && html`<${Sub}>Mehrtägige Reise</${Sub}>
+            <${DaysRow} label="Anreisetag (zeitunabhängig)" days=${trip.domArrivalDays} rate=${r.mealSmall} amount=${s.domArrival} onDays=${(v) => set((t) => ({ ...t, domArrivalDays: v }))} />
+            <${DaysRow} label="Zwischentage (24 Std.)" days=${trip.domIntermediateDays} rate=${r.mealLarge} amount=${s.domIntermediate} onDays=${(v) => set((t) => ({ ...t, domIntermediateDays: v }))} />
+            <${DaysRow} label="Abreisetag (zeitunabhängig)" days=${trip.domDepartureDays} rate=${r.mealSmall} amount=${s.domDeparture} onDays=${(v) => set((t) => ({ ...t, domDepartureDays: v }))} />`}
+          <${Subtotal} amount=${s.domTotal} />
+        </${Section}>`
+      : html`<button class="card collapsed" onClick=${() => setExpand3(true)}><span><${Icon} n="🍽" /> 1. Verpflegungsmehraufwand Inland</span><span class="small muted">Nur bei Reisetagen im Inland ›</span></button>`}
+
+      ${trip.abroad || s.foreignTotal !== 0 || expand4 ? html`
+        <${Section} title="2. Verpflegungsmehraufwand Ausland" icon="🌍">
+          ${trip.abroad && counts && html`<${Hint}>Automatisch aus der Reisezeit übernommen – Tage und Beträge können geändert werden.</${Hint}>`}
+          <${Hint}>${foreignSource
+            ? `Ländertabelle ${trip.rateYear}: ${foreignSource}. Beim Tippen des Landes erscheinen Vorschläge; mit Auswahl wird der Pauschbetrag übernommen (Europa hinterlegt, sonst manuell).`
+            : `Für ${trip.rateYear} ist keine Ländertabelle hinterlegt – Pauschbetrag lt. BMF-Tabelle bitte manuell eintragen.`}</${Hint}>
+          <${ForeignLineEditor} title="Eintägig, Abwesenheit mehr als 8 Std." line=${trip.foreignOneDay} amount=${s.foreignOneDay} rates=${foreignRates}
+            onChange=${(l) => set((t) => ({ ...t, foreignOneDay: l }))} onTable=${() => setCountryTarget('A')} />
+          <${ForeignLineEditor} title="An- und Abreisetage" line=${trip.foreignTravelDays} amount=${s.foreignTravelDays} rates=${foreignRates}
+            onChange=${(l) => set((t) => ({ ...t, foreignTravelDays: l }))} onTable=${() => setCountryTarget('B')} />
+          <${ForeignLineEditor} title="Abwesenheit 24 Std." line=${trip.foreignFullDays} amount=${s.foreignFullDays} rates=${foreignRates} large
+            onChange=${(l) => set((t) => ({ ...t, foreignFullDays: l }))} onTable=${() => setCountryTarget('C')} />
+          <${Subtotal} amount=${s.foreignTotal} />
+        </${Section}>`
+      : html`<button class="card collapsed" onClick=${() => setExpand4(true)}><span><${Icon} n="🌍" /> 2. Verpflegungsmehraufwand Ausland</span><span class="small muted">Nur bei Auslandsreisen ›</span></button>`}
+
+      <${Section} title="3. Fahrtkosten" icon="🚗">
         <${PositionField} trip=${trip} position="PUBLIC_TRANSPORT" label="Bahn, öffentl. Verkehrsmittel (lt. Belegen)" set=${set} onReceipts=${onReceipts} />
         <${Sub}>Pkw-Kosten (Privat-Fahrzeug)</${Sub}>
         <${Chips} options=${Object.entries(VEHICLES)} value=${trip.vehicleType} onChange=${(v) => set((t) => ({ ...t, vehicleType: v, kmRateOverride: null }))} />
@@ -514,7 +549,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         <${Subtotal} amount=${s.travelTotal} />
       </${Section}>
 
-      <${Section} title="2. Unterbringungskosten" icon="🛏">
+      <${Section} title="4. Unterbringungskosten" icon="🛏">
         <${PositionField} trip=${trip} position="HOTEL" label="lt. beiliegenden Hotelrechnungen" set=${set} onReceipts=${onReceipts} />
         <${Sub}>lt. Pauschbeträgen</${Sub}>
         <${Hint}>Nur bei Erstattung durch den Arbeitgeber, ohne Hotelrechnung.</${Hint}>
@@ -529,35 +564,6 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         <${AmountLine} label="Pauschbeträge" amount=${s.lodgingFlat} />
         <${Subtotal} amount=${s.lodgingTotal} />
       </${Section}>
-
-      ${!trip.abroad || s.domTotal !== 0 || expand3 ? html`
-        <${Section} title="3. Verpflegungsmehraufwand Inland" icon="🍽">
-          ${!trip.abroad && counts && html`<${Hint}>Automatisch aus der Reisezeit übernommen – Tage können geändert werden.</${Hint}>`}
-          ${(!multiDay || trip.domOneDayTrips > 0) && html`<${Sub}>Eintägige Reise</${Sub}>
-            <${DaysRow} label="Abwesenheit mehr als 8 Std." days=${trip.domOneDayTrips} rate=${r.mealSmall} amount=${s.domOneDay} onDays=${(v) => set((t) => ({ ...t, domOneDayTrips: v }))} />`}
-          ${(!oneDay || trip.domArrivalDays + trip.domIntermediateDays + trip.domDepartureDays > 0) && html`<${Sub}>Mehrtägige Reise</${Sub}>
-            <${DaysRow} label="Anreisetag (zeitunabhängig)" days=${trip.domArrivalDays} rate=${r.mealSmall} amount=${s.domArrival} onDays=${(v) => set((t) => ({ ...t, domArrivalDays: v }))} />
-            <${DaysRow} label="Zwischentage (24 Std.)" days=${trip.domIntermediateDays} rate=${r.mealLarge} amount=${s.domIntermediate} onDays=${(v) => set((t) => ({ ...t, domIntermediateDays: v }))} />
-            <${DaysRow} label="Abreisetag (zeitunabhängig)" days=${trip.domDepartureDays} rate=${r.mealSmall} amount=${s.domDeparture} onDays=${(v) => set((t) => ({ ...t, domDepartureDays: v }))} />`}
-          <${Subtotal} amount=${s.domTotal} />
-        </${Section}>`
-      : html`<button class="card collapsed" onClick=${() => setExpand3(true)}><span><${Icon} n="🍽" /> 3. Verpflegungsmehraufwand Inland</span><span class="small muted">Nur bei Reisetagen im Inland ›</span></button>`}
-
-      ${trip.abroad || s.foreignTotal !== 0 || expand4 ? html`
-        <${Section} title="4. Verpflegungsmehraufwand Ausland" icon="🌍">
-          ${trip.abroad && counts && html`<${Hint}>Automatisch aus der Reisezeit übernommen – Tage und Beträge können geändert werden.</${Hint}>`}
-          <${Hint}>${foreignSource
-            ? `Ländertabelle ${trip.rateYear}: ${foreignSource}. Beim Tippen des Landes erscheinen Vorschläge; mit Auswahl wird der Pauschbetrag übernommen (Europa hinterlegt, sonst manuell).`
-            : `Für ${trip.rateYear} ist keine Ländertabelle hinterlegt – Pauschbetrag lt. BMF-Tabelle bitte manuell eintragen.`}</${Hint}>
-          <${ForeignLineEditor} title="Eintägig, Abwesenheit mehr als 8 Std." line=${trip.foreignOneDay} amount=${s.foreignOneDay} rates=${foreignRates}
-            onChange=${(l) => set((t) => ({ ...t, foreignOneDay: l }))} onTable=${() => setCountryTarget('A')} />
-          <${ForeignLineEditor} title="An- und Abreisetage" line=${trip.foreignTravelDays} amount=${s.foreignTravelDays} rates=${foreignRates}
-            onChange=${(l) => set((t) => ({ ...t, foreignTravelDays: l }))} onTable=${() => setCountryTarget('B')} />
-          <${ForeignLineEditor} title="Abwesenheit 24 Std." line=${trip.foreignFullDays} amount=${s.foreignFullDays} rates=${foreignRates} large
-            onChange=${(l) => set((t) => ({ ...t, foreignFullDays: l }))} onTable=${() => setCountryTarget('C')} />
-          <${Subtotal} amount=${s.foreignTotal} />
-        </${Section}>`
-      : html`<button class="card collapsed" onClick=${() => setExpand4(true)}><span><${Icon} n="🌍" /> 4. Verpflegungsmehraufwand Ausland</span><span class="small muted">Nur bei Auslandsreisen ›</span></button>`}
 
       <${Section} title="5. Nebenkosten" icon="🏷">
         <${PositionField} trip=${trip} position="PHONE_POSTAGE" label="Telefon, Telefax, Porti" set=${set} onReceipts=${onReceipts} />
@@ -583,7 +589,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
           </div>
           <${AmountLine} label="Kürzung Frühstück" amount=${s.cutBreakfastAbroad} negative />
           <${DaysRow} label="Mittag-/Abendessen" days=${trip.lunchDinnersAbroad} rate=${s.lunchDinnerAbroadRate} amount=${s.cutLunchDinnerAbroad} unit="×" onDays=${(v) => set((t) => ({ ...t, lunchDinnersAbroad: v }))} />
-          <${Hint}>Ausland: 20 % (Frühstück) bzw. 40 % (Mittag/Abend) der 24-Std.-Pauschale aus Punkt 4.</${Hint}>`}
+          <${Hint}>Ausland: 20 % (Frühstück) bzw. 40 % (Mittag/Abend) der 24-Std.-Pauschale aus Punkt 2.</${Hint}>`}
         <hr/>
         <${AmountLine} label="Zwischensumme Kürzung" amount=${s.cutTotal} bold negative />
       </${Section}>

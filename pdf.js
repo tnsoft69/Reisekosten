@@ -205,7 +205,21 @@ function layout(surface, trip, images) {
     const item = (label, detail, amount, ref = '') =>
       leader(label + (amount !== 0 && detail ? `  ${detail}` : '') + (amount !== 0 ? ref : ''), amount, amount === 0 ? P.rowMuted : P.row, 10);
 
-    heading('1. FAHRTKOSTEN');
+    heading('1. VERPFLEGUNGSMEHRAUFWAND INLAND');
+    item('Eintägig, Abwesenheit mehr als 8 Std.', `${trip.domOneDayTrips} Tg. × ${Money.format(r.mealSmall)} €`, s.domOneDay);
+    item('Anreisetag', `${trip.domArrivalDays} Tg. × ${Money.format(r.mealSmall)} €`, s.domArrival);
+    item('Zwischentage (24 Std.)', `${trip.domIntermediateDays} Tg. × ${Money.format(r.mealLarge)} €`, s.domIntermediate);
+    item('Abreisetag', `${trip.domDepartureDays} Tg. × ${Money.format(r.mealSmall)} €`, s.domDeparture);
+    subtotal(s.domTotal);
+
+    heading('2. VERPFLEGUNGSMEHRAUFWAND AUSLAND');
+    const foreign = (label, l, amount) => item(label + (l.country.trim() && amount !== 0 ? ` – ${l.country}` : ''), `${l.days} Tg. × ${Money.format(l.ratePerDay)} €`, amount);
+    foreign('Eintägig >8 Std.', trip.foreignOneDay, s.foreignOneDay);
+    foreign('An-/Abreisetage', trip.foreignTravelDays, s.foreignTravelDays);
+    foreign('24 Std.', trip.foreignFullDays, s.foreignFullDays);
+    subtotal(s.foreignTotal);
+
+    heading('3. FAHRTKOSTEN');
     item('Bahn, öffentliche Verkehrsmittel', '', s.publicTransport, refs('PUBLIC_TRANSPORT'));
     item(`${VEHICLES[trip.vehicleType]} (privat)`, `${Money.format(trip.kmDriven)} km × ${Money.format(s.kmRate)} €`, s.car);
     item('Taxi', '', s.taxi, refs('TAXI'));
@@ -213,7 +227,7 @@ function layout(surface, trip, images) {
     item('Tankbelege', plates.length ? `Kfz ${plates.join(', ')}` : '', s.fuel, refs('FUEL'));
     subtotal(s.travelTotal);
 
-    heading('2. UNTERBRINGUNGSKOSTEN');
+    heading('4. UNTERBRINGUNGSKOSTEN');
     item('lt. beiliegenden Hotelrechnungen', '', s.hotel, refs('HOTEL'));
     const flat = [
       trip.lodgingFlatNightsDomestic > 0 ? `Inland ${trip.lodgingFlatNightsDomestic} × ${Money.format(r.lodgingFlat)} €` : null,
@@ -221,20 +235,6 @@ function layout(surface, trip, images) {
     ].filter(Boolean).join(', ');
     item('lt. Pauschbeträgen', flat, s.lodgingFlat);
     subtotal(s.lodgingTotal);
-
-    heading('3. VERPFLEGUNGSMEHRAUFWAND INLAND');
-    item('Eintägig, Abwesenheit mehr als 8 Std.', `${trip.domOneDayTrips} Tg. × ${Money.format(r.mealSmall)} €`, s.domOneDay);
-    item('Anreisetag', `${trip.domArrivalDays} Tg. × ${Money.format(r.mealSmall)} €`, s.domArrival);
-    item('Zwischentage (24 Std.)', `${trip.domIntermediateDays} Tg. × ${Money.format(r.mealLarge)} €`, s.domIntermediate);
-    item('Abreisetag', `${trip.domDepartureDays} Tg. × ${Money.format(r.mealSmall)} €`, s.domDeparture);
-    subtotal(s.domTotal);
-
-    heading('4. VERPFLEGUNGSMEHRAUFWAND AUSLAND');
-    const foreign = (label, l, amount) => item(label + (l.country.trim() && amount !== 0 ? ` – ${l.country}` : ''), `${l.days} Tg. × ${Money.format(l.ratePerDay)} €`, amount);
-    foreign('Eintägig >8 Std.', trip.foreignOneDay, s.foreignOneDay);
-    foreign('An-/Abreisetage', trip.foreignTravelDays, s.foreignTravelDays);
-    foreign('24 Std.', trip.foreignFullDays, s.foreignFullDays);
-    subtotal(s.foreignTotal);
 
     heading('5. NEBENKOSTEN');
     item('Telefon, Telefax, Porti', '', s.phone, refs('PHONE_POSTAGE'));
