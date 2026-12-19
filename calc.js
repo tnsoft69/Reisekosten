@@ -1,5 +1,5 @@
 // Rechenlogik – 1:1 aus der Android-App übertragen (Calculator.kt, Rates.kt, Model.kt).
-import { FOREIGN_2025, FOREIGN_2026 } from './data.js';
+import { FOREIGN_2025, FOREIGN_2026, FOREIGN_PLACES, GERMAN_CITIES } from './data.js';
 
 export const POSITIONS = {
   PUBLIC_TRANSPORT: { section: '1a', label: 'Bahn, öffentliche Verkehrsmittel' },
@@ -270,7 +270,9 @@ export function applyAutoDays(trip) {
   }
   const rate = findForeign(trip.rateYear, trip.country);
   const t = applyForeignDays(applyDomesticDays(trip, none), c, rate);
-  if (rate || !trip.country.trim()) return t;
+  // Übernachtungspauschale des Landes vorschlagen, solange keine eingetragen ist
+  if (rate) return t.lodgingFlatRateAbroad === 0 ? { ...t, lodgingFlatRateAbroad: rate.lodging } : t;
+  if (!trip.country.trim()) return t;
   const named = (l, always = false) => (l.days > 0 || always ? { ...l, country: trip.country } : l);
   return {
     ...t,
@@ -278,6 +280,43 @@ export function applyAutoDays(trip) {
     foreignTravelDays: named(t.foreignTravelDays),
     foreignFullDays: named(t.foreignFullDays, true),
   };
+}
+
+/** Land zu einem bekannten Ort im Ausland, sonst null. */
+export function foreignCountryOf(place) {
+  const q = (place || '').trim().toLowerCase();
+  if (!q) return null;
+  const key = Object.keys(FOREIGN_PLACES).find((k) => k.toLowerCase() === q);
+  return key ? FOREIGN_PLACES[key] : null;
+}
+
+/**
+ * Eingabe ist ein bekannter Ort, den kein anderer bekannter Ort fortsetzt
+ * (z. B. „Salzburg“ ja, „Wien“ nein wegen „Wiener Neustadt“).
+ */
+export function isCompleteName(text) {
+  const q = (text || '').trim().toLowerCase();
+  if (!q) return false;
+  const all = [...GERMAN_CITIES, ...Object.keys(FOREIGN_PLACES)].map((x) => x.toLowerCase());
+  return all.filter((x) => x.startsWith(q)).length === 1 && all.includes(q);
+}
+
+/** Bekannter deutscher Ort? */
+export const isGerman = (place) => { const q = (place || '').trim().toLowerCase(); return !!q && GERMAN_CITIES.some((c) => c.toLowerCase() === q); };
+
+/**
+ * Setzt den Reiseort. Ist er als Ort im Ausland bekannt, werden „Ausland“ und das Land
+ * voreingestellt; ein bekannter deutscher Ort stellt auf „Inland“ zurück. Beides bleibt änderbar.
+ */
+export function withDestination(trip, destination) {
+  const t = { ...trip, destination };
+  const country = foreignCountryOf(destination);
+  if (country) {
+    const name = findForeign(t.rateYear, destination)?.displayName ?? findForeign(t.rateYear, country)?.displayName ?? country;
+    return t.abroad && t.country === name ? t : applyAutoDays({ ...t, abroad: true, country: name });
+  }
+  if (t.abroad && isGerman(destination)) return applyAutoDays({ ...t, abroad: false });
+  return t;
 }
 
 export const receiptsWithoutPhoto = (trip, position = null) =>

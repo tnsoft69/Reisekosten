@@ -36,6 +36,18 @@ const tests = {
     const t = C.applyAutoDays(trip(2026, { startDate: '2026-05-04', endDate: '2026-05-06', abroad: true, country: 'Frankreich' }));
     eq(t.foreignFullDays.ratePerDay, 53); eq(t.foreignTravelDays.ratePerDay, 36); eq(C.summarize(t).foreignTotal, 125);
   },
+  foreignPlaceSetsAbroad() {
+    const base = trip(2026, { startDate: '2026-05-04', endDate: '2026-05-06' });
+    const wien = C.withDestination(base, 'Wien');
+    assert.equal(wien.abroad, true); assert.equal(wien.country, 'Österreich'); eq(wien.foreignFullDays.ratePerDay, 50); eq(wien.lodgingFlatRateAbroad, 117);
+    assert.equal(C.withDestination(base, 'Bern').country, 'Schweiz – Bern');
+    assert.equal(C.withDestination(base, 'Zürich').country, 'Schweiz – im Übrigen');
+    assert.equal(C.withDestination(base, 'utrecht').country, 'Niederlande');
+    assert.equal(C.withDestination(base, 'New York').country, 'Vereinigte Staaten (USA)');
+    const back = C.withDestination(wien, 'München'); assert.equal(back.abroad, false); assert.equal(back.domArrivalDays, 1);
+    assert.equal(C.withDestination(wien, 'Irgendwo').abroad, true);
+    assert.equal(C.isCompleteName('Salzburg'), true); assert.equal(C.isCompleteName('Wien'), false); assert.equal(C.isCompleteName('Salz'), false);
+  },
 };
 let fail = 0;
 for (const [n, f] of Object.entries(tests)) { try { f(); console.log('ok  ', n); } catch (e) { fail++; console.log('FAIL', n, e.message); } }

@@ -214,7 +214,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -465,7 +465,8 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
     <main class="content with-bottom">
       <${Section} title="Reise" icon="🧳">
         <${TextField} label="Reisender" value=${trip.traveler} autocap="words" onValue=${(v) => set((t) => ({ ...t, traveler: v }))} />
-        <${SuggestField} label="Reiseort" value=${trip.destination} onValue=${(v) => set((t) => ({ ...t, destination: v }))}
+        <${SuggestField} label="Reiseort" value=${trip.destination} onValue=${(v) => set((t) => (C.isCompleteName(v) ? C.withDestination(t, v) : { ...t, destination: v }))}
+          onPick=${(v) => set((t) => C.withDestination(t, v))}
           suggestions=${(q) => C.suggest(q, used, [...GERMAN_CITIES, ...FOREIGN_CITIES])} />
         <${Chips} options=${[[false, 'Inland'], [true, 'Ausland']]} value=${trip.abroad} onChange=${(v) => setAuto((t) => ({ ...t, abroad: v }))} />
         ${trip.abroad && html`<${SuggestField} label="Reiseland" value=${trip.country}
