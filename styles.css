@@ -51,6 +51,8 @@ hr { border: 0; border-top: 1px solid var(--outline); margin: 10px 0; }
 .field .row { display: flex; align-items: center; gap: 6px; }
 .field .suffix { color: var(--muted); min-width: 22px; }
 .field.error input { border-color: var(--err); }
+.field.required-empty input { background: rgba(229, 57, 53, 0.15); }
+ul.missing { margin: 6px 0 0 18px; padding: 0; }
 .field.error .lbl, .field .help { color: var(--err); font-size: 12px; }
 .suggest { position: relative; }
 .suggestions { position: absolute; left: 0; right: 0; z-index: 20; list-style: none; margin: 2px 0 0; padding: 4px 0;
