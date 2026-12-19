@@ -154,7 +154,7 @@ function layout(surface, trip, images) {
   const numbers = {};
   numbered.forEach((rc, i) => { (numbers[rc.position] ||= []).push(i + 1); });
 
-  const footer = ['Reisekostenabrechnung', trip.traveler, trip.destination, `${Dates.display(trip.startDate)} – ${Dates.display(trip.endDate)}`]
+  const footer = ['Reisekostenabrechnung', trip.company, trip.traveler, trip.destination, `${Dates.display(trip.startDate)} – ${Dates.display(trip.endDate)}`]
     .filter((x) => x && x.trim()).join('  ·  ');
 
   const v = new View(surface);
@@ -193,6 +193,7 @@ function layout(surface, trip, images) {
   const firstPage = () => {
     y = TOP;
     centered('REISEKOSTENABRECHNUNG', P.titleCaps); y += 15;
+    if ((trip.company || '').trim()) { centered(trip.company, P.bold); y += 12; }
     centered([trip.traveler, trip.costCenter.trim() ? `Kostenstelle ${trip.costCenter}` : ''].filter((x) => x && x.trim()).join('  ·  '), P.normal); y += 12;
     const place = trip.destination + (trip.abroad && trip.country.trim() ? ` (${trip.country})` : '');
     centered([place, trip.purpose].filter((x) => x && x.trim()).join('  ·  '), P.normal); y += 12;

@@ -64,9 +64,12 @@ const tests = {
     assert.deepEqual(unresolved, []);
   },
   requiredFields() {
-    assert.deepEqual(C.missingRequired(trip(2026)), ['Reisender', 'Reisezweck']);
-    assert.deepEqual(C.missingRequired(trip(2026, { traveler: 'Thomas', purpose: ' ' })), ['Reisezweck']);
-    assert.deepEqual(C.missingRequired(trip(2026, { traveler: 'Thomas', purpose: 'Messe' })), []);
+    assert.deepEqual(C.missingRequired(trip(2026)), ['Firma', 'Reisender', 'Reisezweck']);
+    assert.deepEqual(C.missingRequired(trip(2026, { company: 'tnSoft', traveler: 'Thomas', purpose: ' ' })), ['Reisezweck']);
+    const ok = { company: 'tnSoft', traveler: 'Thomas', purpose: 'Messe' };
+    assert.deepEqual(C.missingRequired(trip(2026, ok)), []);
+    assert.deepEqual(C.missingRequired(trip(2026, { ...ok, receipts: [{ id: 'r', position: 'FUEL', amount: 50, licensePlate: '' }] })), ['Kfz-Kennzeichen bei Tankbeleg']);
+    assert.deepEqual(C.missingRequired(trip(2026, { ...ok, receipts: [{ id: 'r', position: 'FUEL', amount: 50, licensePlate: 'M-AB 1' }] })), []);
   },
   receiptText() {
     const P = C.parseReceiptText;

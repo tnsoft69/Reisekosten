@@ -60,7 +60,7 @@ function usePdfShare() {
   /** Liefert false (und zeigt einen Hinweis), wenn Pflichtfelder fehlen. */
   const start = (trip, onShared) => {
     const missing = C.missingRequired(trip);
-    if (missing.length) { toast(`Bitte Pflichtfeld ausfüllen: ${missing.join(', ')}`); return false; }
+    if (missing.length) { setState({ missing }); return false; }
     const job = { trip, file: null, error: null, onShared };
     setState(job);
     exportPdf(trip)
@@ -69,6 +69,7 @@ function usePdfShare() {
     return true;
   };
   const close = () => setState(null);
+  if (state?.missing) return [html`<${MissingDialog} missing=${state.missing} onClose=${close} />`, start];
   const dialog = state && html`<${Modal} title="Hinweis zum Datenschutz" onClose=${close}
     actions=${html`<button class="text" onClick=${close}>Abbrechen</button>
       <button class="primary" disabled=${!state.file} onClick=${() => {
@@ -84,6 +85,15 @@ function usePdfShare() {
     <p class="small muted">Dateiname: ${pdfFileName(state.trip)}</p>
   </${Modal}>`;
   return [dialog, start];
+}
+
+/** Hinweis-Fenster, wenn Pflichtfelder fehlen. */
+function MissingDialog({ missing, onClose }) {
+  return html`<${Modal} title="Pflichtfelder fehlen" onClose=${onClose}
+    actions=${html`<button class="primary" onClick=${onClose}>OK</button>`}>
+    <p>Die Reise kann erst abgeschlossen bzw. als PDF erstellt werden, wenn alle Pflichtfelder ausgefüllt sind. Bitte noch ausfüllen:</p>
+    <ul class="missing">${missing.map((m) => html`<li><b>${m}</b></li>`)}</ul>
+  </${Modal}>`;
 }
 
 function useBlobUrl(name) {
@@ -131,8 +141,9 @@ function IntField({ label, value, onValue, suffix }) {
   </label>`;
 }
 
-function TextField({ label, value, onValue, caps, error, help, autocap = 'sentences' }) {
-  return html`<label class="field ${error ? 'error' : ''}">
+function TextField({ label, value, onValue, caps, error, help, required, autocap = 'sentences' }) {
+  const empty = required && !(value || '').trim();
+  return html`<label class="field ${error ? 'error' : ''} ${empty ? 'required-empty' : ''}">
     <span class="lbl">${label}</span>
     <input value=${value} autocapitalize=${caps ? 'characters' : autocap}
       onInput=${(e) => onValue(caps ? e.target.value.toUpperCase() : e.target.value)} />
@@ -228,7 +239,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -519,8 +530,12 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
       <button class="icon-btn" aria-label="Als PDF teilen" disabled=${busy} onClick=${() => share(trip)}>⇪</button>
     </header>
     <main class="content with-bottom">
+      <${Section} title="Firma" icon="🏢">
+        <${TextField} label="Firma *" value=${trip.company} autocap="words" required onValue=${(v) => set((t) => ({ ...t, company: v }))}
+          error=${showMissing && !trip.company.trim()} help=${showMissing && !trip.company.trim() ? 'Pflichtfeld' : null} />
+      </${Section}>
       <${Section} title="Reise" icon="🧳">
-        <${TextField} label="Reisender *" value=${trip.traveler} autocap="words" onValue=${(v) => set((t) => ({ ...t, traveler: v }))}
+        <${TextField} label="Reisender *" value=${trip.traveler} autocap="words" required onValue=${(v) => set((t) => ({ ...t, traveler: v }))}
           error=${showMissing && !trip.traveler.trim()} help=${showMissing && !trip.traveler.trim() ? 'Pflichtfeld' : null} />
         <${SuggestField} label="Reiseort" value=${trip.destination} onValue=${(v) => set((t) => (C.isCompleteName(v) ? C.withDestination(t, v) : { ...t, destination: v }))}
           onPick=${(v) => set((t) => C.withDestination(t, v))}
@@ -535,7 +550,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
             ? html`<${Hint}>Pauschbetrag ${found.displayName}: ${Money.format(found.large)} € (24 Std.), ${Money.format(found.small)} € (An-/Abreise, >8 Std.)</${Hint}>`
             : html`<p class="hint warn">${luxHint(trip)}</p>`;
         })()}
-        <${TextField} label="Reisezweck *" value=${trip.purpose} onValue=${(v) => set((t) => ({ ...t, purpose: v }))}
+        <${TextField} label="Reisezweck *" value=${trip.purpose} required onValue=${(v) => set((t) => ({ ...t, purpose: v }))}
           error=${showMissing && !trip.purpose.trim()} help=${showMissing && !trip.purpose.trim() ? 'Pflichtfeld' : null} />
         <${TextField} label="Kostenstelle" value=${trip.costCenter} caps onValue=${(v) => set((t) => ({ ...t, costCenter: v }))} />
         <${Sub}>Reisezeit</${Sub}>
@@ -673,7 +688,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
       <button class="outline full" onClick=${onPreview}>👁 PDF-Vorschau</button>
       <button class="primary full big" disabled=${busy} onClick=${() => { if (requiredOk()) (trip.signatureFile ? finish() : setConfirmFinish(true)); }}>
         ${busy ? 'PDF wird erstellt …' : '✓ Fertigstellen'}</button>
-      <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail). Mit * markierte Felder sind Pflichtfelder.</${Hint}>
+      <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail). Mit * markierte Felder sind Pflichtfelder und rot hinterlegt, solange sie leer sind.</${Hint}>
       <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
 
@@ -759,7 +774,7 @@ function ReceiptEdit({ receipt, lastPlate, fixedPosition, onSave, onSaveAndNext,
       ${d.photoFile && html`<button class="text" onClick=${() => readPhoto(false)}>🔍 Betrag vom Foto lesen</button>`}`}
     <${TextField} label="Beschreibung" value=${d.description} onValue=${(v) => setD({ ...d, description: v })} />
     <${DateField} label="Belegdatum" value=${d.date} onValue=${(v) => setD({ ...d, date: v })} />
-    ${d.position === 'FUEL' && html`<${TextField} label="Kfz-Kennzeichen" value=${d.licensePlate} caps error=${plateMissing}
+    ${d.position === 'FUEL' && html`<${TextField} label="Kfz-Kennzeichen" value=${d.licensePlate} caps required error=${plateMissing}
       help=${plateMissing ? 'Pflichtangabe bei Tankbelegen' : null} onValue=${(v) => setD({ ...d, licensePlate: v })} />`}
     ${fixedPosition ? html`<p class="small">Kostenposition: ${POSITIONS[d.position].label}</p>` : html`
       <${Sub}>Kostenposition</${Sub}>
@@ -943,7 +958,7 @@ function App() {
         onOpen=${(id) => go({ name: 'edit', id })}
         onPreview=${(id) => go({ name: 'preview', id })}
         onNew=${() => {
-          const t = C.newTrip(trips.find((x) => x.traveler.trim())?.traveler || '');
+          const t = C.newTrip(trips.find((x) => x.traveler.trim())?.traveler || '', trips.find((x) => (x.company || '').trim())?.company || '');
           latest.current = [t, ...latest.current];
           setTrips(latest.current);
           DB.saveTrip(t);

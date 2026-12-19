@@ -39,7 +39,7 @@ Das Repo enthält die **Web-App im Wurzelverzeichnis**, dazu `android/Reisekoste
 2. SDK: cmdline-tools, `platforms;android-35`, `build-tools;35.0.0` (z. B. nach `~/android-sdk`);
    `~/work/local.properties` mit `sdk.dir=…` anlegen. `dl.google.com` ist in der Umgebung freigegeben.
 3. `signatur/keystore.properties` nach `~/work/` kopieren und `storeFile` auf den **absoluten Pfad** der jks setzen.
-4. `repo.maven.apache.org` liefert hier 429 – Init-Skript `~/gradle-init/mirror.gradle`:
+4. `repo.maven.apache.org` liefert hier 429 – Init-Skript `~/gradle-init/mirror.gradle` (auch repo1 liefert zeitweise 429: einfach wiederholen, bereits Geladenes bleibt im Cache; `-x lintVitalAnalyzeRelease -x lintVitalRelease` spart Downloads):
    ```groovy
    beforeSettings { s ->
      s.pluginManagement.repositories.maven { name = "central1"; url "https://repo1.maven.org/maven2/" }

@@ -1,5 +1,5 @@
 // Offline-Betrieb: alle App-Dateien werden auf dem Gerät zwischengespeichert.
-const VERSION = 'reisekosten-web-1.9';
+const VERSION = 'reisekosten-web-1.10';
 // Texterkennung (ca. 5 MB): eigener Speicher, bleibt bei App-Updates erhalten
 const OCR_CACHE = 'reisekosten-ocr-7.0.0';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'calc.js', 'db.js', 'pdf.js', 'data.js',

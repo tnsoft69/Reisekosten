@@ -97,10 +97,11 @@ export function foreignSource(year) {
 // ------------------------------------------------------------------ Modell
 const emptyLine = () => ({ country: '', days: 0, ratePerDay: 0 });
 
-export function newTrip(traveler = '') {
+export function newTrip(traveler = '', company = '') {
   const today = Dates.today();
   return normalizeTrip({
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+    company,
     traveler,
     startDate: today,
     endDate: today,
@@ -113,7 +114,7 @@ export function newTrip(traveler = '') {
 export function normalizeTrip(t) {
   return {
     id: t.id,
-    traveler: '', destination: '', purpose: '', costCenter: '',
+    company: '', traveler: '', destination: '', purpose: '', costCenter: '',
     startDate: '', startTime: '', endDate: '', endTime: '',
     rateYear: new Date().getFullYear(), abroad: false, country: '',
     kmDriven: 0, vehicleType: 'CAR', kmRateOverride: null,
@@ -348,10 +349,12 @@ export function withDestination(trip, destination) {
 export const receiptsWithoutPhoto = (trip, position = null) =>
   trip.receipts.filter((r) => (position == null || r.position === position) && !r.photoFile).length;
 
-/** Leere Pflichtfelder (Reisender, Reisezweck); PDF und Fertigstellen erst, wenn ausgefüllt. */
+/** Leere Pflichtfelder (Firma, Reisender, Reisezweck, Kfz-Kennzeichen bei Tankbelegen); PDF und Fertigstellen erst, wenn ausgefüllt. */
 export const missingRequired = (trip) => [
+  !(trip.company || '').trim() && 'Firma',
   !(trip.traveler || '').trim() && 'Reisender',
   !(trip.purpose || '').trim() && 'Reisezweck',
+  (trip.receipts || []).some((r) => r.position === 'FUEL' && !(r.licensePlate || '').trim()) && 'Kfz-Kennzeichen bei Tankbeleg',
 ].filter(Boolean);
 
 export const missingReceipt = (trip, position) =>

@@ -1,6 +1,6 @@
 # Projektstand Reisekosten-App
 
-Stand: 19.12.2026 · Android-App **1.18** (versionCode 19) · Web-App **1.9** (iPhone/iPad)
+Stand: 19.12.2026 · Android-App **1.19** (versionCode 20) · Web-App **1.10** (iPhone/iPad)
 
 ## Überblick
 
@@ -11,8 +11,8 @@ und gleichem PDF-Layout:
 | | Android-App | Web-App (iPhone/iPad) |
 |---|---|---|
 | Technik | Kotlin 2.1, Jetpack Compose, Material 3 | Vanilla JS, Preact/htm, jsPDF, IndexedDB, PWA |
-| Version | 1.18 | 1.9 |
-| Bezug | `Reisekosten-App-1.18.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
+| Version | 1.19 | 1.10 |
+| Bezug | `Reisekosten-App-1.19.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
 | Größe | 12 MB | ca. 5 MB Texterkennung zusätzlich, einmalig geladen |
 
 Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die Android-App hat keine Internet-Berechtigung.
@@ -22,9 +22,12 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 - **Start:** Reiter „In Bearbeitung“ und „Archiv“ (= fertiggestellte Abrechnungen), jeweils mit Anzahl.
 - **Je Abrechnung im Archiv/in der Liste:** Teilen (mit Datenschutz-Hinweis), PDF öffnen, PDF-Vorschau,
   Löschen (mit Rückfrage), Haken „Betrag erhalten“.
+- **Firma*** ganz oben (eigene Karte über „Reise“), wird bei neuen Reisen von der letzten übernommen und steht im PDF
+  unter der Überschrift.
 - **Kopf:** Reisender*, Reiseort (Vorschläge: ca. 500 deutsche Orte, ca. 530 Auslandsorte inkl. je ~90–105
   aus AT/CH/NL), Inland/Ausland mit Reiseland, Reisezweck*, Kostenstelle, Reisezeit.
-  (*) Pflichtfelder: PDF und Fertigstellen erst, wenn ausgefüllt.
+  (*) Pflichtfelder (Firma, Reisender, Reisezweck, Kfz-Kennzeichen bei Tankbelegen) sind rot hinterlegt, solange
+  sie leer sind. PDF und Fertigstellen erst, wenn ausgefüllt; sonst Hinweis-Fenster „Pflichtfelder fehlen“ mit Liste.
 - **Auslandsort erkannt** (Vorschlag gewählt oder eindeutiger Name getippt) → „Ausland“ + Land + Pauschbetrag
   werden voreingestellt; deutscher Ort → zurück auf Inland. Alles manuell änderbar.
 - **Abschnitte:** 1 Verpflegungsmehraufwand Inland, 2 Verpflegungsmehraufwand Ausland, 3 Fahrtkosten
@@ -43,15 +46,15 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 
 ## Prüfungen (zuletzt)
 
-- Android: 25 Unit-Tests grün (Rechenlogik, Ländertabelle, Belegtext-Erkennung, Pflichtfelder). Oberfläche nur
+- Android: 26 Unit-Tests grün (Rechenlogik, Ländertabelle, Belegtext-Erkennung, Pflichtfelder inkl. Firma/Kfz). Oberfläche nur
   kompiliert, nicht auf einem Gerät getestet (kein Emulator in der Cloud).
 - Web: 18 Tests grün (`node tests/calc.test.mjs`); Ende-zu-Ende im Browser (Playwright) getestet, inkl.
   Texterkennung offline.
 
 ## Offene Punkte
 
-1. **Version 1.18 auf dem Gerät prüfen:** Erstmals mit R8-Verkleinerung gebaut. Bestehende Reise öffnen und
-   Beleg fotografieren; bei Problemen funktioniert 1.17 (gleicher Schlüssel).
+1. **Version 1.19 auf dem Gerät prüfen** (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
+   Beleg fotografieren; bei Problemen funktioniert 1.17 (gleicher Schlüssel). Neues Feld Firma und rote Pflichtfelder ansehen.
 2. **PDF-Dateiname am iPhone:** Thomas meldete einen anderen Namen als bei Android. Im Code identisch;
    in Web 1.7.1 wird beim Teilen kein Zusatztitel mehr mitgegeben. Screenshot/Bestätigung von Thomas steht aus.
 3. **„PDF“-Knopf am iPhone** (öffnet das PDF in einem neuen Fenster) ist in der installierten Web-App ungetestet.
@@ -69,5 +72,6 @@ Jahresübersicht/CSV-Export, km-Berechnung zwischen Orten.
 · 1.9–1.12 tnSoft-Copyright, Hinweis-Fenster, PDF-Name, Komplettsicherung · 1.13 VMA vor Fahrtkosten,
 Auslandspauschale korrigiert · 1.14 Orte AT/CH/NL, Ausland automatisch · 1.15 weltweite BMF-Tabelle,
 Texterkennung, Pflichtfelder · 1.16 Teilen/PDF/Vorschau in der Liste · 1.17 Reiter In Bearbeitung/Archiv,
-Knopf Löschen · 1.18 APK 33 → 12 MB, Tabelle 2026 amtlich abgeglichen.
-Web-App: 1.0 … 1.9 jeweils parallel (Web 1.9 = Android 1.17/1.18).
+Knopf Löschen · 1.18 APK 33 → 12 MB, Tabelle 2026 amtlich abgeglichen · 1.19 Pflichtfeld Firma, Pflichtfelder rot hinterlegt,
+Hinweis-Fenster bei fehlenden Pflichtfeldern.
+Web-App: 1.0 … 1.10 jeweils parallel (Web 1.10 = Android 1.19).
