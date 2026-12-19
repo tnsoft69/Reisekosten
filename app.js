@@ -39,9 +39,10 @@ async function shrinkPhoto(file) {
 }
 
 /** Teilen-Menü bzw. Download. Muss direkt aus einem Fingertipp heraus aufgerufen werden (iOS). */
-function shareFile(file, title) {
+function shareFile(file) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    return navigator.share({ files: [file], title }).catch((e) => { if (e.name !== 'AbortError') toast(`Teilen fehlgeschlagen: ${e.message}`); });
+    // Nur die Datei teilen: Ein zusätzlicher Titel wird von iOS teils als eigener Text oder als Name verwendet
+    return navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') toast(`Teilen fehlgeschlagen: ${e.message}`); });
   }
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
@@ -73,7 +74,7 @@ function usePdfShare() {
       <button class="primary" disabled=${!state.file} onClick=${() => {
         const { file, trip, onShared } = state;
         close();
-        shareFile(file, `Reisekostenabrechnung ${trip.destination}`);
+        shareFile(file);
         onShared?.();
       }}>${state.file ? 'Verstanden – PDF speichern/teilen' : 'PDF wird erstellt …'}</button>`}>
     <p>Die Reisekostenabrechnung enthält <b>personenbezogene Daten</b> (z. B. Name, Reisedaten, Belege und Unterschrift).</p>
@@ -227,7 +228,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.7.1';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
