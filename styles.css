@@ -147,3 +147,5 @@ button.big { min-height: 54px; font-size: 18px; }
 .received input { width: 20px; height: 20px; accent-color: var(--ok); margin: 0; }
 .received.on { color: var(--ok); border-color: var(--ok); font-weight: 600; }
 .backup-btn { margin-top: 18px; }
+.trip-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -10px; }
+.trip-actions button.text.small { font-size: 13px; padding: 6px 10px; min-height: 36px; }

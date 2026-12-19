@@ -228,7 +228,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -246,8 +246,23 @@ function InfoDialog({ onClose }) {
   </${Modal}>`;
 }
 
-function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived }) {
+/** Öffnet das PDF einer Reise in einem neuen Fenster (Anzeige des Browsers). */
+function openPdf(trip) {
+  const missing = C.missingRequired(trip);
+  if (missing.length) { toast(`Bitte zuerst Pflichtfeld ausfüllen: ${missing.join(', ')}`); return; }
+  // Fenster sofort öffnen (sonst blockiert der Browser), Inhalt folgt nach dem Erstellen
+  const w = window.open('', '_blank');
+  if (w) w.document.title = 'PDF wird erstellt …';
+  exportPdf(trip).then((blob) => {
+    const url = URL.createObjectURL(new File([blob], pdfFileName(trip), { type: 'application/pdf' }));
+    if (w) w.location.href = url; else location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60000);
+  }).catch((e) => { if (w) w.close(); toast(`PDF-Export fehlgeschlagen: ${e.message}`); });
+}
+
+function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived, onPreview }) {
   const [toDelete, setToDelete] = useState(null);
+  const [pdfDialog, startPdf] = usePdfShare();
   const [backup, setBackup] = useState(false);
   const [info, setInfo] = useState(() => !localStorage.getItem('infoSeen'));
   const closeInfo = () => { localStorage.setItem('infoSeen', '1'); setInfo(false); };
@@ -276,6 +291,11 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived }) {
                 onChange=${(e) => onReceived(t.id, e.target.checked ? Dates.today() : '')} />
               ${t.paymentReceivedAt ? `Betrag erhalten am ${Dates.display(t.paymentReceivedAt)}` : 'Betrag erhalten'}
             </label>
+            <div class="trip-actions" onClick=${(e) => e.stopPropagation()}>
+              <button class="text small" onClick=${() => startPdf(t)}>⇪ Teilen</button>
+              <button class="text small" onClick=${() => openPdf(t)}>📄 PDF</button>
+              <button class="text small" onClick=${() => onPreview(t.id)}>👁 Vorschau</button>
+            </div>
           </div>
           <button class="icon-btn" aria-label="Löschen" onClick=${(e) => { e.stopPropagation(); setToDelete(t); }}>🗑</button>
         </div>`;
@@ -284,6 +304,7 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived }) {
       <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
     <button class="fab" onClick=${onNew}>＋ Neue Reise</button>
+    ${pdfDialog}
     ${toDelete && html`<${Modal} title="Abrechnung löschen?" onClose=${() => setToDelete(null)}
       actions=${html`<button class="text" onClick=${() => setToDelete(null)}>Abbrechen</button>
         <button class="text danger" onClick=${() => { onDelete(toDelete); setToDelete(null); }}>Löschen</button>`}>
@@ -892,7 +913,7 @@ function App() {
 
   if (!trips) return html`<p class="empty">Wird geladen …</p>`;
   const trip = route.id && trips.find((t) => t.id === route.id);
-  if (route.name !== 'list' && !trip) return html`<${TripList} trips=${trips} onOpen=${(id) => go({ name: 'edit', id })} onNew=${() => {}} onDelete=${() => {}} />`;
+  if (route.name !== 'list' && !trip) return html`<${TripList} trips=${trips} onOpen=${(id) => go({ name: 'edit', id })} onNew=${() => {}} onDelete=${() => {}} onPreview=${() => {}} onReceived=${() => {}} />`;
   const set = (change) => update(trip.id, change);
 
   switch (route.name) {
@@ -908,6 +929,7 @@ function App() {
         onReceived=${(id, date) => update(id, (t) => ({ ...t, paymentReceivedAt: date }))}
         onReload=${() => DB.loadAll().then((t) => { latest.current = t; setTrips(t); })}
         onOpen=${(id) => go({ name: 'edit', id })}
+        onPreview=${(id) => go({ name: 'preview', id })}
         onNew=${() => {
           const t = C.newTrip(trips.find((x) => x.traveler.trim())?.traveler || '');
           latest.current = [t, ...latest.current];
