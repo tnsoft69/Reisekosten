@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as C from '../calc.js';
+import { FOREIGN_PLACES } from '../data.js';
 const trip = (y = 2026, o = {}) => C.normalizeTrip({ id: 't', rateYear: y, ...o });
 const rc = (id, position, amount, extra = {}) => ({ id, position, amount, description: '', date: '', photoFile: null, licensePlate: '', ...extra });
 const eq = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} != ${b}`);
@@ -32,7 +33,7 @@ const tests = {
     assert.equal(C.findForeign(2026, 'frankreich').displayName, 'Frankreich – im Übrigen');
     assert.equal(C.findForeign(2026, ' Österreich ').displayName, 'Österreich');
     assert.equal(C.findForeign(2026, 'Rom').displayName, 'Italien – Rom');
-    assert.equal(C.findForeign(2026, 'Vereinigte Staaten (USA)'), null);
+    assert.equal(C.findForeign(2026, 'Vereinigte Staaten (USA)').displayName, 'Vereinigte Staaten (USA) – im Übrigen');
     const t = C.applyAutoDays(trip(2026, { startDate: '2026-05-04', endDate: '2026-05-06', abroad: true, country: 'Frankreich' }));
     eq(t.foreignFullDays.ratePerDay, 53); eq(t.foreignTravelDays.ratePerDay, 36); eq(C.summarize(t).foreignTotal, 125);
   },
@@ -43,10 +44,38 @@ const tests = {
     assert.equal(C.withDestination(base, 'Bern').country, 'Schweiz – Bern');
     assert.equal(C.withDestination(base, 'Zürich').country, 'Schweiz – im Übrigen');
     assert.equal(C.withDestination(base, 'utrecht').country, 'Niederlande');
-    assert.equal(C.withDestination(base, 'New York').country, 'Vereinigte Staaten (USA)');
+    const ny = C.withDestination(base, 'New York'); assert.equal(ny.country, 'Vereinigte Staaten (USA) – New York City'); eq(ny.foreignFullDays.ratePerDay, 66);
     const back = C.withDestination(wien, 'München'); assert.equal(back.abroad, false); assert.equal(back.domArrivalDays, 1);
     assert.equal(C.withDestination(wien, 'Irgendwo').abroad, true);
     assert.equal(C.isCompleteName('Salzburg'), true); assert.equal(C.isCompleteName('Wien'), false); assert.equal(C.isCompleteName('Salz'), false);
+  },
+  worldwideCountryTable() {
+    eq(C.findForeign(2026, 'Pakistan').large, 41); eq(C.findForeign(2026, 'Pakistan').lodging, 199);
+    assert.equal(C.findForeign(2026, 'USA').displayName, 'Vereinigte Staaten (USA) – im Übrigen');
+    assert.equal(C.findForeign(2026, 'England').displayName, 'Vereinigtes Königreich – im Übrigen');
+    assert.equal(C.findForeign(2026, 'Holland').displayName, 'Niederlande');
+    assert.equal(C.findForeign(2026, 'Neu Delhi').displayName, 'Indien – Neu Delhi');
+    assert.equal(C.findForeign(2026, 'Hongkong').displayName, 'China – Hongkong');
+    assert.equal(C.withDestination(trip(2026), 'Osaka').country, 'Japan – Osaka');
+    assert.equal(C.findForeign(2026, 'Atlantis'), null);
+    eq(C.findForeign(2024, 'Österreich').large, 50); eq(C.findForeign(2023, 'Österreich').large, 40);
+    assert.equal(C.foreignRates(2022).length, 0);
+    const unresolved = Object.entries(FOREIGN_PLACES).filter(([p, c]) => !C.findForeign(2026, p) && !C.findForeign(2026, c));
+    assert.deepEqual(unresolved, []);
+  },
+  requiredFields() {
+    assert.deepEqual(C.missingRequired(trip(2026)), ['Reisender', 'Reisezweck']);
+    assert.deepEqual(C.missingRequired(trip(2026, { traveler: 'Thomas', purpose: ' ' })), ['Reisezweck']);
+    assert.deepEqual(C.missingRequired(trip(2026, { traveler: 'Thomas', purpose: 'Messe' })), []);
+  },
+  receiptText() {
+    const P = C.parseReceiptText;
+    assert.deepEqual(P('REWE Markt GmbH\nBananen 1,99\nWasser 6x1,5l 3,54\nPfand 1,50\nSUMME EUR 9,52\nGegeben Bar 20,00\nRückgeld 10,48\nMwSt 7% 0,52 Netto 7,48\n12.03.2026 14:22'), { amount: 9.52, date: '2026-03-12' });
+    assert.deepEqual(P('ARAL\nSuper E10 45,23 l\n1,799 EUR/l\nBetrag EUR 81,37\nGirocard 81,37\nUSt 19% 12,99\nDatum 04.05.26'), { amount: 81.37, date: '2026-05-04' });
+    assert.deepEqual(P('Hotel Adler\nÜbernachtung 2 x 89,00 178,00\nGesamtbetrag 1.203,00\nNetto 1.010,92\nDatum: 31.12.2025'), { amount: 1203, date: '2025-12-31' });
+    assert.deepEqual(P('Kiosk\n3,20\n1,80\n27.02.2026'), { amount: 3.2, date: '2026-02-27' });
+    assert.deepEqual(P('Taxi Müller\nZu zahlen\n23,40 EUR\n31.02.2026 01.04.2026'), { amount: 23.4, date: '2026-04-01' });
+    assert.deepEqual(P('nur Text'), { amount: null, date: null });
   },
 };
 let fail = 0;

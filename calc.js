@@ -1,5 +1,5 @@
 // Rechenlogik – 1:1 aus der Android-App übertragen (Calculator.kt, Rates.kt, Model.kt).
-import { FOREIGN_2025, FOREIGN_2026, FOREIGN_PLACES, GERMAN_CITIES } from './data.js';
+import { FOREIGN_2023, FOREIGN_2024, FOREIGN_2025, FOREIGN_2026, FOREIGN_PLACES, GERMAN_CITIES } from './data.js';
 
 export const POSITIONS = {
   PUBLIC_TRANSPORT: { section: '1a', label: 'Bahn, öffentliche Verkehrsmittel' },
@@ -76,15 +76,21 @@ const toRate = ([country, place, large, small, lodging]) => ({
 });
 const F2026 = FOREIGN_2026.map(toRate);
 const F2025 = FOREIGN_2025.map(toRate);
+const F2024 = FOREIGN_2024.map(toRate);
+const F2023 = FOREIGN_2023.map(toRate);
 
 export function foreignRates(year) {
   if (year >= 2026) return F2026;
   if (year === 2025) return F2025;
+  if (year === 2024) return F2024;
+  if (year === 2023) return F2023;
   return [];
 }
 export function foreignSource(year) {
   if (year >= 2026) return 'BMF-Schreiben vom 05.12.2025';
   if (year === 2025) return 'BMF-Schreiben vom 02.12.2024';
+  if (year === 2024) return 'BMF-Schreiben vom 21.11.2023';
+  if (year === 2023) return 'BMF-Schreiben vom 23.11.2022';
   return null;
 }
 
@@ -240,8 +246,23 @@ function applyForeignDays(trip, c, rate) {
  * Sucht den Pauschbetrag zu einer Eingabe wie „Frankreich“, „Österreich“ oder „Rom“.
  * Bei Ländern mit mehreren Orten gilt ohne genauere Angabe der Satz „im Übrigen“.
  */
+/** Gebräuchliche Kurz- und Umgangsnamen → Name in der Ländertabelle. */
+const COUNTRY_ALIASES = {
+  'usa': 'Vereinigte Staaten (USA)', 'vereinigte staaten': 'Vereinigte Staaten (USA)',
+  'vereinigte staaten von amerika': 'Vereinigte Staaten (USA)', 'amerika': 'Vereinigte Staaten (USA)',
+  'england': 'Vereinigtes Königreich', 'großbritannien': 'Vereinigtes Königreich',
+  'grossbritannien': 'Vereinigtes Königreich', 'uk': 'Vereinigtes Königreich',
+  'schottland': 'Vereinigtes Königreich', 'wales': 'Vereinigtes Königreich', 'nordirland': 'Vereinigtes Königreich',
+  'holland': 'Niederlande', 'tschechische republik': 'Tschechien', 'slowakische republik': 'Slowakei',
+  'russland': 'Russische Föderation', 'belarus': 'Weißrussland', 'korea': 'Südkorea',
+  'republik korea': 'Südkorea', 'moldau': 'Republik Moldau', 'moldawien': 'Republik Moldau',
+  'vae': 'Vereinigte Arabische Emirate', 'emirate': 'Vereinigte Arabische Emirate',
+  'elfenbeinküste': 'Côte d’Ivoire', 'hongkong': 'China – Hongkong', 'mazedonien': 'Nordmazedonien',
+};
+
 export function findForeign(year, name) {
-  const q = (name || '').trim().toLowerCase();
+  const raw = (name || '').trim().toLowerCase();
+  const q = (COUNTRY_ALIASES[raw] || raw).toLowerCase();
   if (!q) return null;
   const list = foreignRates(year);
   const exact = list.find((x) => x.displayName.toLowerCase() === q);
@@ -250,8 +271,13 @@ export function findForeign(year, name) {
   if (same.length === 1) return same[0];
   const rest = same.find((x) => (x.place || '').toLowerCase() === 'im übrigen');
   if (rest) return rest;
+  const samePlace = list.filter((x) => (x.place || '').toLowerCase() === q);
+  if (samePlace.length === 1) return samePlace[0];
   const byPlace = list.filter((x) => x.place && x.place.split(/[ ,]/).some((w) => w.toLowerCase() === q));
-  return byPlace.length === 1 ? byPlace[0] : null;
+  if (byPlace.length === 1) return byPlace[0];
+  // Ortsname am Anfang, z. B. „New York“ für „New York City“
+  const byStart = list.filter((x) => (x.place || '').toLowerCase().startsWith(q + ' '));
+  return byStart.length === 1 ? byStart[0] : null;
 }
 
 /** Überträgt die Verpflegungstage aus der Reisezeit nach Punkt 1 (Inland) bzw. 2 (Ausland). */
@@ -322,6 +348,12 @@ export function withDestination(trip, destination) {
 export const receiptsWithoutPhoto = (trip, position = null) =>
   trip.receipts.filter((r) => (position == null || r.position === position) && !r.photoFile).length;
 
+/** Leere Pflichtfelder (Reisender, Reisezweck); PDF und Fertigstellen erst, wenn ausgefüllt. */
+export const missingRequired = (trip) => [
+  !(trip.traveler || '').trim() && 'Reisender',
+  !(trip.purpose || '').trim() && 'Reisezweck',
+].filter(Boolean);
+
 export const missingReceipt = (trip, position) =>
   amountOf(trip, position) !== 0 && !trip.receipts.some((r) => r.position === position);
 
@@ -339,4 +371,54 @@ export function suggest(query, used, all, limit = 12) {
   const starts = pool.filter((x) => x.toLowerCase().startsWith(q));
   const contains = pool.filter((x) => !x.toLowerCase().startsWith(q) && x.toLowerCase().includes(q));
   return [...starts, ...contains].filter((x) => x.toLowerCase() !== q).slice(0, limit);
+}
+
+// ------------------------------------------------------------------ Belegtext (Texterkennung)
+
+const OCR_TOTAL = /(summe|gesamt|total|zu zahlen|zahlbetrag|endbetrag|rechnungsbetrag|bruttobetrag|betrag|brutto|amount|kartenzahlung|girocard|ec[- ]?cash|ec[- ]?karte|maestro|visa|mastercard|v pay)/i;
+const OCR_SKIP = /(mwst|ust|netto|steuer|tax|%|rückgeld|rueckgeld|wechselgeld|gegeben|zurück|zurueck|pfand|rabatt)/i;
+const OCR_AMOUNT = /(?<![\d.,])(\d{1,3}(?:[.' ]\d{3})+|\d{1,6})\s?[,.]\s?(\d{2})(?![\d%])/g;
+
+const OCR_DATE = /(?<!\d)(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(\d{4}|\d{2})(?!\d)/g;
+
+function ocrAmounts(line) {
+  const out = [];
+  // Datum und Literangaben sind keine Beträge
+  const clean = line.replace(OCR_DATE, ' ').replace(/\d+[,.]\d+\s?(l|ltr|liter)\b/gi, ' ');
+  for (const m of clean.matchAll(OCR_AMOUNT)) {
+    const v = Number(m[1].replace(/[.' ]/g, '') + '.' + m[2]);
+    if (v > 0 && v < 100000) out.push(v);
+  }
+  return out;
+}
+
+/**
+ * Liest Betrag und Datum aus dem erkannten Text eines Belegs.
+ * Betrag: Zeile mit „Summe“, „Gesamt“, „zu zahlen“ … (sonst der größte Betrag); Steuer-, Netto- und Rückgeldzeilen zählen nicht.
+ * Liefert { amount, date } (date als JJJJ-MM-TT); nicht erkannte Werte sind null.
+ */
+export function parseReceiptText(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const keyed = [], all = [];
+  lines.forEach((line, i) => {
+    const skip = OCR_SKIP.test(line) && !/^\W*(summe|gesamt|zu zahlen|total)/i.test(line);
+    const values = skip ? [] : ocrAmounts(line);
+    all.push(...values);
+    if (OCR_TOTAL.test(line) && !skip) {
+      if (values.length) keyed.push(values[values.length - 1]);
+      else if (i + 1 < lines.length && !OCR_SKIP.test(lines[i + 1])) keyed.push(...ocrAmounts(lines[i + 1]).slice(-1));
+    }
+  });
+  const amount = keyed.length ? Math.max(...keyed) : all.length ? Math.max(...all) : null;
+  let date = null;
+  for (const m of String(text || '').matchAll(OCR_DATE)) {
+    let [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (y < 100) y += 2000;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) continue;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCDate() !== d) continue;
+    date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    break;
+  }
+  return { amount: amount == null ? null : Math.round(amount * 100) / 100, date };
 }

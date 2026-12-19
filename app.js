@@ -1,14 +1,23 @@
 // Oberfläche der Web-App (iPhone/iPad), Aufbau wie die Android-App.
 import { html, render, useState, useEffect, useRef, useMemo } from './vendor/preact-htm.js';
 import * as C from './calc.js';
-import { GERMAN_CITIES, FOREIGN_CITIES, OTHER_COUNTRIES } from './data.js';
+import { GERMAN_CITIES, FOREIGN_CITIES } from './data.js';
 import * as DB from './db.js';
 import { exportPdf, previewPages, pdfFileName } from './pdf.js';
+import { readReceipt, prefetchOcr } from './ocr.js';
 
 const { Money, Dates, POSITIONS, POSITION_KEYS, VEHICLES } = C;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 // ------------------------------------------------------------------ Hilfen
+
+/** Hinweis, wenn das eingegebene Land nicht in der Ländertabelle steht. */
+function luxHint(trip) {
+  const lux = C.findForeign(trip.rateYear, 'Luxemburg');
+  if (!lux) return `Für ${trip.rateYear} ist keine Ländertabelle hinterlegt. Bitte den Betrag lt. BMF-Tabelle in Punkt 2 eintragen.`;
+  return `„${trip.country}“ steht nicht in der Ländertabelle ${trip.rateYear}. Bitte Schreibweise prüfen oder einen Vorschlag wählen. `
+    + `Für Länder, die das BMF nicht aufführt, gilt der Satz für Luxemburg (${Money.format(lux.large)} € / ${Money.format(lux.small)} €).`;
+}
 
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -47,12 +56,16 @@ function shareFile(file, title) {
  */
 function usePdfShare() {
   const [state, setState] = useState(null); // { trip, file, error, onShared }
+  /** Liefert false (und zeigt einen Hinweis), wenn Pflichtfelder fehlen. */
   const start = (trip, onShared) => {
+    const missing = C.missingRequired(trip);
+    if (missing.length) { toast(`Bitte Pflichtfeld ausfüllen: ${missing.join(', ')}`); return false; }
     const job = { trip, file: null, error: null, onShared };
     setState(job);
     exportPdf(trip)
       .then((blob) => setState((s) => (s && s.trip === trip ? { ...s, file: new File([blob], pdfFileName(trip), { type: 'application/pdf' }) } : s)))
       .catch((e) => setState((s) => (s && s.trip === trip ? { ...s, error: e.message } : s)));
+    return true;
   };
   const close = () => setState(null);
   const dialog = state && html`<${Modal} title="Hinweis zum Datenschutz" onClose=${close}
@@ -214,7 +227,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -325,7 +338,7 @@ function ForeignLineEditor({ title, line, amount, rates, large, onChange, onTabl
       <div class="grow"><${SuggestField} label="Land" value=${line.country}
         onValue=${(v) => onChange({ ...line, country: v })}
         onPick=${(name) => { const r = rates.find((x) => x.displayName === name); onChange(r ? { ...line, country: name, ratePerDay: large ? r.large : r.small } : { ...line, country: name }); }}
-        suggestions=${(q) => C.suggest(q, [], [...names, ...OTHER_COUNTRIES])} /></div>
+        suggestions=${(q) => C.suggest(q, [], names)} /></div>
       <button class="text" onClick=${onTable}>Tabelle</button>
     </div>
     <div class="two">
@@ -432,10 +445,19 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
   const counts = C.dayCounts(trip);
 
   const [pdfDialog, startPdf] = usePdfShare();
-  const share = (t) => startPdf(t);
+  // Nach einem Versuch, das PDF zu erstellen, werden leere Pflichtfelder rot markiert.
+  const [showMissing, setShowMissing] = useState(false);
+  const requiredOk = () => {
+    if (!C.missingRequired(trip).length) return true;
+    setShowMissing(true); startPdf(trip); // zeigt den Hinweis
+    return false;
+  };
+  // Erstes leeres Pflichtfeld in den sichtbaren Bereich holen
+  useEffect(() => { if (showMissing) document.querySelector('label.field.error input')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [showMissing]);
+  const share = (t) => { if (!startPdf(t)) setShowMissing(true); };
   const finish = () => {
     const done = { ...trip, completedAt: Dates.today() };
-    startPdf(done, () => set((t) => ({ ...t, completedAt: done.completedAt })));
+    if (!startPdf(done, () => set((t) => ({ ...t, completedAt: done.completedAt })))) setShowMissing(true);
   };
 
   const sd = Dates.parse(trip.startDate), ed = Dates.parse(trip.endDate);
@@ -464,21 +486,23 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
     </header>
     <main class="content with-bottom">
       <${Section} title="Reise" icon="🧳">
-        <${TextField} label="Reisender" value=${trip.traveler} autocap="words" onValue=${(v) => set((t) => ({ ...t, traveler: v }))} />
+        <${TextField} label="Reisender *" value=${trip.traveler} autocap="words" onValue=${(v) => set((t) => ({ ...t, traveler: v }))}
+          error=${showMissing && !trip.traveler.trim()} help=${showMissing && !trip.traveler.trim() ? 'Pflichtfeld' : null} />
         <${SuggestField} label="Reiseort" value=${trip.destination} onValue=${(v) => set((t) => (C.isCompleteName(v) ? C.withDestination(t, v) : { ...t, destination: v }))}
           onPick=${(v) => set((t) => C.withDestination(t, v))}
           suggestions=${(q) => C.suggest(q, used, [...GERMAN_CITIES, ...FOREIGN_CITIES])} />
         <${Chips} options=${[[false, 'Inland'], [true, 'Ausland']]} value=${trip.abroad} onChange=${(v) => setAuto((t) => ({ ...t, abroad: v }))} />
         ${trip.abroad && html`<${SuggestField} label="Reiseland" value=${trip.country}
           onValue=${(v) => setAuto((t) => ({ ...t, country: v }))} onPick=${(v) => setAuto((t) => ({ ...t, country: v }))}
-          suggestions=${(q) => C.suggest(q, [], [...tableNames, ...OTHER_COUNTRIES])} />`}
+          suggestions=${(q) => C.suggest(q, [], tableNames)} />`}
         ${trip.abroad && trip.country.trim() && (() => {
           const found = C.findForeign(trip.rateYear, trip.country);
           return found
             ? html`<${Hint}>Pauschbetrag ${found.displayName}: ${Money.format(found.large)} € (24 Std.), ${Money.format(found.small)} € (An-/Abreise, >8 Std.)</${Hint}>`
-            : html`<p class="hint warn">Für „${trip.country}“ ist für ${trip.rateYear} kein Pauschbetrag hinterlegt (hinterlegt sind die europäischen Länder). Bitte den Betrag lt. BMF-Tabelle in Punkt 2 eintragen.</p>`;
+            : html`<p class="hint warn">${luxHint(trip)}</p>`;
         })()}
-        <${TextField} label="Reisezweck" value=${trip.purpose} onValue=${(v) => set((t) => ({ ...t, purpose: v }))} />
+        <${TextField} label="Reisezweck *" value=${trip.purpose} onValue=${(v) => set((t) => ({ ...t, purpose: v }))}
+          error=${showMissing && !trip.purpose.trim()} help=${showMissing && !trip.purpose.trim() ? 'Pflichtfeld' : null} />
         <${TextField} label="Kostenstelle" value=${trip.costCenter} caps onValue=${(v) => set((t) => ({ ...t, costCenter: v }))} />
         <${Sub}>Reisezeit</${Sub}>
         <div class="two wide-first">
@@ -520,7 +544,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         <${Section} title="2. Verpflegungsmehraufwand Ausland" icon="🌍">
           ${trip.abroad && counts && html`<${Hint}>Automatisch aus der Reisezeit übernommen – Tage und Beträge können geändert werden.</${Hint}>`}
           <${Hint}>${foreignSource
-            ? `Ländertabelle ${trip.rateYear}: ${foreignSource}. Beim Tippen des Landes erscheinen Vorschläge; mit Auswahl wird der Pauschbetrag übernommen (Europa hinterlegt, sonst manuell).`
+            ? `Ländertabelle ${trip.rateYear}: ${foreignSource}. Beim Tippen des Landes erscheinen Vorschläge; mit Auswahl wird der Pauschbetrag übernommen. Alle Länder der BMF-Übersicht sind hinterlegt.`
             : `Für ${trip.rateYear} ist keine Ländertabelle hinterlegt – Pauschbetrag lt. BMF-Tabelle bitte manuell eintragen.`}</${Hint}>
           <${ForeignLineEditor} title="Eintägig, Abwesenheit mehr als 8 Std." line=${trip.foreignOneDay} amount=${s.foreignOneDay} rates=${foreignRates}
             onChange=${(l) => set((t) => ({ ...t, foreignOneDay: l }))} onTable=${() => setCountryTarget('A')} />
@@ -613,9 +637,9 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
 
       ${trip.completedAt && html`<${Hint}>Fertiggestellt am ${Dates.display(trip.completedAt)}. Änderungen sind weiterhin möglich; danach erneut fertigstellen.</${Hint}>`}
       <button class="outline full" onClick=${onPreview}>👁 PDF-Vorschau</button>
-      <button class="primary full big" disabled=${busy} onClick=${() => (trip.signatureFile ? finish() : setConfirmFinish(true))}>
+      <button class="primary full big" disabled=${busy} onClick=${() => { if (requiredOk()) (trip.signatureFile ? finish() : setConfirmFinish(true)); }}>
         ${busy ? 'PDF wird erstellt …' : '✓ Fertigstellen'}</button>
-      <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail).</${Hint}>
+      <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail). Mit * markierte Felder sind Pflichtfelder.</${Hint}>
       <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
     </main>
 
@@ -668,12 +692,37 @@ function ReceiptEdit({ receipt, lastPlate, fixedPosition, onSave, onSaveAndNext,
   const plateMissing = d.position === 'FUEL' && !d.licensePlate.trim();
   const withPosition = (p) => ({ ...d, position: p, licensePlate: p === 'FUEL' && !d.licensePlate.trim() ? lastPlate : d.licensePlate });
   const clean = () => ({ ...d, licensePlate: d.licensePlate.trim() });
+  // Betrag und Datum vom Foto lesen; automatisch nur, solange noch kein Betrag eingetragen ist
+  const [reading, setReading] = useState(false);
+  const [ocrHint, setOcrHint] = useState(null);
+  const alive = useRef(true);
+  const current = useRef(d);
+  current.current = d;
+  useEffect(() => () => { alive.current = false; }, []);
+  const readPhoto = async (auto) => {
+    if (!d.photoFile) return;
+    setReading(true); setOcrHint(null);
+    let r = null;
+    try { r = await readReceipt(await DB.getFile(d.photoFile)); } catch { r = null; }
+    if (!alive.current) return;
+    setReading(false);
+    if (!r || r.amount == null) { setOcrHint('Kein Betrag auf dem Foto erkannt – bitte von Hand eintragen.'); return; }
+    const cur = current.current;
+    if (auto && cur.amount !== 0) return;
+    const usedDate = r.date && (!auto || cur.date === receipt.date) ? r.date : null;
+    setD({ ...cur, amount: r.amount, date: usedDate || cur.date });
+    setOcrHint(`Vom Foto erkannt: ${Money.format(r.amount)} €${usedDate ? `, Datum ${Dates.display(usedDate)}` : ''} – bitte prüfen.`);
+  };
+  useEffect(() => { if (receipt.photoFile && receipt.amount === 0) readPhoto(true); }, []);
   return html`<${Modal} title="Beleg" onClose=${onClose}
     actions=${html`<button class="text danger" onClick=${() => setConfirmDelete(true)}>Löschen</button>
       <button class="text" onClick=${onClose}>Abbrechen</button>
       <button class="primary" disabled=${plateMissing} onClick=${() => onSave(clean())}>Speichern</button>`}>
     ${d.photoFile && html`<${Thumb} name=${d.photoFile} cls="photo" />`}
     <${NumberField} label="Betrag (brutto)" value=${d.amount} onValue=${(v) => setD({ ...d, amount: v })} />
+    ${reading ? html`<p class="hint">⏳ Betrag wird vom Foto gelesen …</p>` : html`
+      ${ocrHint && html`<p class="hint">${ocrHint}</p>`}
+      ${d.photoFile && html`<button class="text" onClick=${() => readPhoto(false)}>🔍 Betrag vom Foto lesen</button>`}`}
     <${TextField} label="Beschreibung" value=${d.description} onValue=${(v) => setD({ ...d, description: v })} />
     <${DateField} label="Belegdatum" value=${d.date} onValue=${(v) => setD({ ...d, date: v })} />
     ${d.position === 'FUEL' && html`<${TextField} label="Kfz-Kennzeichen" value=${d.licensePlate} caps error=${plateMissing}
@@ -818,6 +867,8 @@ function App() {
   useEffect(() => {
     DB.loadAll().then((t) => { latest.current = t; setTrips(t); }).catch((e) => { toast(`Daten konnten nicht geladen werden: ${e.message}`); setTrips([]); });
     DB.requestPersistence();
+    // Texterkennung für Belegfotos einmal vorab laden (danach offline verfügbar)
+    setTimeout(prefetchOcr, 3000);
   }, []);
 
   // Zurück-Geste / Zurück-Taste des Browsers
