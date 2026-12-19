@@ -228,7 +228,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -263,6 +263,11 @@ function openPdf(trip) {
 function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived, onPreview }) {
   const [toDelete, setToDelete] = useState(null);
   const [pdfDialog, startPdf] = usePdfShare();
+  // Start: „In Bearbeitung“; „Archiv“ = fertiggestellte Abrechnungen
+  const [tab, setTab] = useState(() => sessionStorage.getItem('tab') || 'open');
+  const chooseTab = (t) => { sessionStorage.setItem('tab', t); setTab(t); };
+  const openTrips = trips.filter((t) => !t.completedAt), archived = trips.filter((t) => t.completedAt);
+  const shown = tab === 'archive' ? archived : openTrips;
   const [backup, setBackup] = useState(false);
   const [info, setInfo] = useState(() => !localStorage.getItem('infoSeen'));
   const closeInfo = () => { localStorage.setItem('infoSeen', '1'); setInfo(false); };
@@ -272,9 +277,16 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived, onPrev
       <button class="icon-btn" aria-label="Komplettsicherung" onClick=${() => setBackup(true)}>⛁</button></header>
     ${info && html`<${InfoDialog} onClose=${closeInfo} />`}
     ${backup && html`<${BackupDialog} onClose=${() => setBackup(false)} onImported=${onReload} />`}
+    <nav class="tabs" role="tablist">
+      <button role="tab" class=${tab === 'open' ? 'on' : ''} aria-selected=${tab === 'open'} onClick=${() => chooseTab('open')}>✎ In Bearbeitung (${openTrips.length})</button>
+      <button role="tab" class=${tab === 'archive' ? 'on' : ''} aria-selected=${tab === 'archive'} onClick=${() => chooseTab('archive')}>🗄 Archiv (${archived.length})</button>
+    </nav>
     <main class="content">
-      ${trips.length === 0 && html`<p class="empty">Noch keine Abrechnungen.<br/>Mit „Neue Reise“ eine Reisekostenabrechnung anlegen.</p>`}
-      ${trips.map((t) => {
+      ${shown.length === 0 && html`<p class="empty">${tab === 'archive'
+        ? html`Noch keine fertiggestellten Abrechnungen.<br/>Mit „Fertigstellen“ kommt eine Abrechnung ins Archiv.`
+        : archived.length ? html`Keine Abrechnung in Bearbeitung.<br/>Mit „Neue Reise“ eine Reisekostenabrechnung anlegen; fertige stehen im Archiv.`
+        : html`Noch keine Abrechnungen.<br/>Mit „Neue Reise“ eine Reisekostenabrechnung anlegen.`}</p>`}
+      ${shown.map((t) => {
         const s = C.summarize(t);
         const missing = POSITION_KEYS.filter((p) => C.missingReceipt(t, p)).length + C.receiptsWithoutPhoto(t);
         const ok = t.receipts.length > 0 && missing === 0;
@@ -295,9 +307,9 @@ function TripList({ trips, onOpen, onNew, onDelete, onReload, onReceived, onPrev
               <button class="text small" onClick=${() => startPdf(t)}>⇪ Teilen</button>
               <button class="text small" onClick=${() => openPdf(t)}>📄 PDF</button>
               <button class="text small" onClick=${() => onPreview(t.id)}>👁 Vorschau</button>
+              <button class="text small danger" onClick=${() => setToDelete(t)}>🗑 Löschen</button>
             </div>
           </div>
-          <button class="icon-btn" aria-label="Löschen" onClick=${(e) => { e.stopPropagation(); setToDelete(t); }}>🗑</button>
         </div>`;
       })}
       <button class="outline full backup-btn" onClick=${() => setBackup(true)}>⛁ Komplettsicherung</button>

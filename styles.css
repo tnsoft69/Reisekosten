@@ -149,3 +149,6 @@ button.big { min-height: 54px; font-size: 18px; }
 .backup-btn { margin-top: 18px; }
 .trip-actions { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -10px; }
 .trip-actions button.text.small { font-size: 13px; padding: 6px 10px; min-height: 36px; }
+.tabs { display: flex; background: var(--bg); border-bottom: 1px solid var(--outline); }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 6px; font: inherit; font-weight: 600; color: var(--muted); min-height: 46px; }
+.tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
