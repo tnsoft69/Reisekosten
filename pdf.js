@@ -7,6 +7,8 @@ import { getFile } from './db.js';
 const W = 595, H = 842;
 const LEFT = 42, RIGHT = 553, COL_AMOUNT = 455, COL_TOTAL = 547, BOTTOM = 790, TOP = 52;
 const X0 = 92, X1 = 503;
+/** Einzug der Werte im Kopf (Reisender, Ort, Reisezweck). */
+const HEAD_VALUE_X = 80;
 const BLACK = [0, 0, 0], MUTED = [107, 107, 107], HAIRLINE = [190, 190, 190], DOTS = [150, 150, 150];
 
 const P = {
@@ -14,6 +16,7 @@ const P = {
   bold: { size: 8.5, bold: true, color: BLACK },
   heading: { size: 10.5, bold: true, color: BLACK },
   titleCaps: { size: 14, bold: true, color: BLACK },
+  head: { size: 11, bold: true, color: BLACK },
   section: { size: 9.5, bold: true, color: BLACK },
   row: { size: 8.5, bold: false, color: BLACK },
   rowMuted: { size: 8.5, bold: false, color: MUTED },
@@ -192,12 +195,18 @@ function layout(surface, trip, images) {
   // ---------------- Seite 1 (bis zur Unterschrift), bei Bedarf auf eine Seite verkleinert
   const firstPage = () => {
     y = TOP;
-    centered('REISEKOSTENABRECHNUNG', P.titleCaps); y += 15;
-    if ((trip.company || '').trim()) { centered(trip.company, P.bold); y += 12; }
-    centered([trip.traveler, trip.costCenter.trim() ? `Kostenstelle ${trip.costCenter}` : ''].filter((x) => x && x.trim()).join('  ·  '), P.normal); y += 12;
+    // Kopf (linksbündig); Reisender, Ort und Reisezweck größer und fett
+    text('REISEKOSTENABRECHNUNG', X0, P.titleCaps); y += 16;
+    if ((trip.company || '').trim()) { text(fit(trip.company, X1 - X0, P.bold), X0, P.bold); y += 17; } else y += 4;
     const place = trip.destination + (trip.abroad && trip.country.trim() ? ` (${trip.country})` : '');
-    centered([place, trip.purpose].filter((x) => x && x.trim()).join('  ·  '), P.normal); y += 12;
-    centered(`${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr  ·  Pauschalen ${trip.rateYear}`, P.muted);
+    for (const [label, value] of [['Reisender:', trip.traveler], ['Ort:', place], ['Reisezweck:', trip.purpose]]) {
+      text(label, X0, P.head);
+      text(fit(value || '', X1 - X0 - HEAD_VALUE_X, P.head), X0 + HEAD_VALUE_X, P.head);
+      y += 15;
+    }
+    text(fit([trip.costCenter.trim() ? `Kostenstelle ${trip.costCenter}` : '',
+      `${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr`,
+      `Pauschalen ${trip.rateYear}`].filter(Boolean).join('  ·  '), X1 - X0, P.muted), X0, P.muted);
     y += 12;
     v.line(X0, y, X1, y, STROKE.dotted);
     y += 22;
@@ -355,8 +364,11 @@ function layout(surface, trip, images) {
   }
 }
 
+/** Dateiname „Reise_<Name des Reisenden>_<Enddatum>.pdf“, z. B. Reise_Max_Muster_19.12.2026.pdf. */
 export function pdfFileName(trip) {
-  return `Reise_${Dates.display(trip.endDate || trip.startDate || Dates.today())}.pdf`;
+  const name = (trip.traveler || '').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_');
+  const date = Dates.display(trip.endDate || trip.startDate || Dates.today());
+  return ['Reise', name, date].filter(Boolean).join('_') + '.pdf';
 }
 
 /** Erzeugt das PDF als Blob. */
