@@ -1,6 +1,6 @@
 # Projektstand Reisekosten-App
 
-Stand: 21.12.2026 · Android-App **1.21** (versionCode 22) · Web-App **1.12** (iPhone/iPad)
+Stand: 21.12.2026 · Android-App **1.22** (versionCode 23) · Web-App **1.13** (iPhone/iPad)
 
 ## Überblick
 
@@ -11,8 +11,8 @@ und gleichem PDF-Layout:
 | | Android-App | Web-App (iPhone/iPad) |
 |---|---|---|
 | Technik | Kotlin 2.1, Jetpack Compose, Material 3 | Vanilla JS, Preact/htm, jsPDF, IndexedDB, PWA |
-| Version | 1.21 | 1.12 |
-| Bezug | `Reisekosten-App-1.21.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
+| Version | 1.22 | 1.13 |
+| Bezug | `Reisekosten-App-1.22.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
 | Größe | 12 MB | ca. 5 MB Texterkennung zusätzlich, einmalig geladen |
 
 Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die Android-App hat keine Internet-Berechtigung.
@@ -41,7 +41,7 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 - **Elektronische Signatur** per Finger, **Fertigstellen** (PDF + Teilen, danach im Archiv).
 - **PDF:** Layout „F – Punktlinien“ (von Thomas gewählt), Seite 1 bis Unterschrift auf eine Seite skaliert,
   Belegliste und Fotoseiten, Fuß „© Jahr tnSoft · Seite n“, Dateiname `Reise_<Name_des_Reisenden>_TT.MM.JJJJ.pdf` (Enddatum, Leerzeichen → `_`).
-  Kopf linksbündig: Titel, dann Reisender/Ort/Reisezweck in 11 pt fett, darunter Kostenstelle, Reisezeit, Pauschalenjahr.
+  Kopf linksbündig: Titel, dann Reisender/Ort/Reisezweck/Reisedauer in 11 pt fett, darunter Kostenstelle, Pauschalenjahr.
 - **Komplettsicherung:** Android ZIP, Web JSON (Symbol ⛁); Wiederherstellen möglich.
 - **Hinweis-Fenster (ⓘ):** Datenschutz, Daten nur auf dem Gerät.
 
@@ -54,7 +54,7 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 
 ## Offene Punkte
 
-1. **Version 1.21 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
+1. **Version 1.22 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Reisedauer fett, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
    Beleg fotografieren; bei Problemen funktioniert 1.17 (gleicher Schlüssel). Neues Feld Firma und rote Pflichtfelder ansehen.
 2. **PDF-Dateiname am iPhone:** Thomas meldete einen anderen Namen als bei Android. Im Code identisch;
    in Web 1.7.1 wird beim Teilen kein Zusatztitel mehr mitgegeben. Screenshot/Bestätigung von Thomas steht aus.
@@ -75,5 +75,6 @@ Auslandspauschale korrigiert · 1.14 Orte AT/CH/NL, Ausland automatisch · 1.15 
 Texterkennung, Pflichtfelder · 1.16 Teilen/PDF/Vorschau in der Liste · 1.17 Reiter In Bearbeitung/Archiv,
 Knopf Löschen · 1.18 APK 33 → 12 MB, Tabelle 2026 amtlich abgeglichen · 1.19 Pflichtfeld Firma, Pflichtfelder rot hinterlegt,
 Hinweis-Fenster bei fehlenden Pflichtfeldern · 1.20 PDF-Kopf linksbündig, Reisender/Ort/Reisezweck groß und fett,
-Dateiname mit Namen des Reisenden · 1.21 Firmenzeile oben im PDF entfernt (Firma nur noch in der Fußzeile).
-Web-App: 1.0 … 1.12 jeweils parallel (Web 1.12 = Android 1.21).
+Dateiname mit Namen des Reisenden · 1.21 Firmenzeile oben im PDF entfernt (Firma nur noch in der Fußzeile)
+· 1.22 Reisedauer im PDF-Kopf groß und fett.
+Web-App: 1.0 … 1.13 jeweils parallel (Web 1.13 = Android 1.22).

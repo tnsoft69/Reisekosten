@@ -7,7 +7,7 @@ import { getFile } from './db.js';
 const W = 595, H = 842;
 const LEFT = 42, RIGHT = 553, COL_AMOUNT = 455, COL_TOTAL = 547, BOTTOM = 790, TOP = 52;
 const X0 = 92, X1 = 503;
-/** Einzug der Werte im Kopf (Reisender, Ort, Reisezweck). */
+/** Einzug der Werte im Kopf (Reisender, Ort, Reisezweck, Reisedauer). */
 const HEAD_VALUE_X = 80;
 const BLACK = [0, 0, 0], MUTED = [107, 107, 107], HAIRLINE = [190, 190, 190], DOTS = [150, 150, 150];
 
@@ -195,17 +195,17 @@ function layout(surface, trip, images) {
   // ---------------- Seite 1 (bis zur Unterschrift), bei Bedarf auf eine Seite verkleinert
   const firstPage = () => {
     y = TOP;
-    // Kopf (linksbündig); Reisender, Ort und Reisezweck größer und fett
+    // Kopf (linksbündig); Reisender, Ort, Reisezweck und Reisedauer größer und fett
     text('REISEKOSTENABRECHNUNG', X0, P.titleCaps); y += 16;
     y += 4; // Firma steht nur in der Fußzeile
     const place = trip.destination + (trip.abroad && trip.country.trim() ? ` (${trip.country})` : '');
-    for (const [label, value] of [['Reisender:', trip.traveler], ['Ort:', place], ['Reisezweck:', trip.purpose]]) {
+    const duration = `${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr`;
+    for (const [label, value] of [['Reisender:', trip.traveler], ['Ort:', place], ['Reisezweck:', trip.purpose], ['Reisedauer:', duration]]) {
       text(label, X0, P.head);
       text(fit(value || '', X1 - X0 - HEAD_VALUE_X, P.head), X0 + HEAD_VALUE_X, P.head);
       y += 15;
     }
     text(fit([trip.costCenter.trim() ? `Kostenstelle ${trip.costCenter}` : '',
-      `${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr`,
       `Pauschalen ${trip.rateYear}`].filter(Boolean).join('  ·  '), X1 - X0, P.muted), X0, P.muted);
     y += 12;
     v.line(X0, y, X1, y, STROKE.dotted);
