@@ -197,7 +197,7 @@ function layout(surface, trip, images) {
     y = TOP;
     // Kopf (linksbündig); Reisender, Ort und Reisezweck größer und fett
     text('REISEKOSTENABRECHNUNG', X0, P.titleCaps); y += 16;
-    if ((trip.company || '').trim()) { text(fit(trip.company, X1 - X0, P.bold), X0, P.bold); y += 17; } else y += 4;
+    y += 4; // Firma steht nur in der Fußzeile
     const place = trip.destination + (trip.abroad && trip.country.trim() ? ` (${trip.country})` : '');
     for (const [label, value] of [['Reisender:', trip.traveler], ['Ort:', place], ['Reisezweck:', trip.purpose]]) {
       text(label, X0, P.head);
