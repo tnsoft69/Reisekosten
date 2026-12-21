@@ -1,6 +1,6 @@
 # Projektstand Reisekosten-App
 
-Stand: 21.12.2026 · Android-App **1.23** (versionCode 24) · Web-App **1.14** (iPhone/iPad)
+Stand: 21.12.2026 · Android-App **1.24** (versionCode 25) · Web-App **1.15** (iPhone/iPad)
 
 ## Überblick
 
@@ -11,8 +11,8 @@ und gleichem PDF-Layout:
 | | Android-App | Web-App (iPhone/iPad) |
 |---|---|---|
 | Technik | Kotlin 2.1, Jetpack Compose, Material 3 | Vanilla JS, Preact/htm, jsPDF, IndexedDB, PWA |
-| Version | 1.23 | 1.14 |
-| Bezug | `Reisekosten-App-1.23.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
+| Version | 1.24 | 1.15 |
+| Bezug | `Reisekosten-App-1.24.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
 | Größe | 12 MB | ca. 5 MB Texterkennung zusätzlich, einmalig geladen |
 
 Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die Android-App hat keine Internet-Berechtigung.
@@ -31,7 +31,7 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 - **Auslandsort erkannt** (Vorschlag gewählt oder eindeutiger Name getippt) → „Ausland“ + Land + Pauschbetrag
   werden voreingestellt; deutscher Ort → zurück auf Inland. Alles manuell änderbar.
 - **Abschnitte:** 1 Verpflegungsmehraufwand Inland, 2 Verpflegungsmehraufwand Ausland, 3 Fahrtkosten
-  (inkl. Tankbelege mit Pflicht-Kfz-Kennzeichen), 4 Unterbringung, 5 Nebenkosten, Kürzung Mahlzeiten,
+  (inkl. Tankbelege mit Pflicht-Kfz-Kennzeichen), 4 Übernachtungskosten (bis 1.23 „Unterbringungskosten“), 5 Nebenkosten, Kürzung Mahlzeiten,
   Vorschuss, Auszahlungsbetrag. Verpflegungstage automatisch aus der Reisezeit.
 - **Pauschalen:** Inland 2014–2026 (2027 vorläufig). Ausland: vollständige BMF-Ländertabellen 2023–2026
   (2026 mit BMF-Schreiben vom 05.12.2025 Eintrag für Eintrag abgeglichen, 214 Einträge, keine Abweichung).
@@ -57,7 +57,7 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 
 ## Offene Punkte
 
-1. **Version 1.23 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Reisedauer fett mit Tagen, Frühstücksfrage, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
+1. **Version 1.24 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Reisedauer fett mit Tagen, Frühstücksfrage, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
    Beleg fotografieren; bei Problemen funktioniert 1.17 (gleicher Schlüssel). Neues Feld Firma und rote Pflichtfelder ansehen.
 2. **PDF-Dateiname am iPhone:** Thomas meldete einen anderen Namen als bei Android. Im Code identisch;
    in Web 1.7.1 wird beim Teilen kein Zusatztitel mehr mitgegeben. Screenshot/Bestätigung von Thomas steht aus.
@@ -79,5 +79,6 @@ Texterkennung, Pflichtfelder · 1.16 Teilen/PDF/Vorschau in der Liste · 1.17 Re
 Knopf Löschen · 1.18 APK 33 → 12 MB, Tabelle 2026 amtlich abgeglichen · 1.19 Pflichtfeld Firma, Pflichtfelder rot hinterlegt,
 Hinweis-Fenster bei fehlenden Pflichtfeldern · 1.20 PDF-Kopf linksbündig, Reisender/Ort/Reisezweck groß und fett,
 Dateiname mit Namen des Reisenden · 1.21 Firmenzeile oben im PDF entfernt (Firma nur noch in der Fußzeile)
-· 1.22 Reisedauer im PDF-Kopf groß und fett · 1.23 Zahl der Reisetage, Kilometer ohne Nachkommastellen, Frage nach Hotel-Frühstück.
-Web-App: 1.0 … 1.14 jeweils parallel (Web 1.14 = Android 1.23).
+· 1.22 Reisedauer im PDF-Kopf groß und fett · 1.23 Zahl der Reisetage, Kilometer ohne Nachkommastellen, Frage nach Hotel-Frühstück
+· 1.24 Punkt 4 heißt „Übernachtungskosten“ statt „Unterbringungskosten“.
+Web-App: 1.0 … 1.15 jeweils parallel (Web 1.15 = Android 1.24).

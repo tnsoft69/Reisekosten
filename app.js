@@ -239,7 +239,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -644,7 +644,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         <${Subtotal} amount=${s.travelTotal} />
       </${Section}>
 
-      <${Section} title="4. Unterbringungskosten" icon="🛏">
+      <${Section} title="4. Übernachtungskosten" icon="🛏">
         <${PositionField} trip=${trip} position="HOTEL" label="lt. beiliegenden Hotelrechnungen" set=${set} onReceipts=${onReceipts} />
         ${C.needsBreakfastAnswer(trip) && html`<div class="question"><${BreakfastQuestion} trip=${trip} onAnswer=${(n) => set((t) => C.withBreakfasts(t, n))} /></div>`}
         ${trip.breakfastAnswer && !C.needsBreakfastAnswer(trip) && html`<${Hint}>Frühstück: ${trip.breakfastsDomestic + trip.breakfastsAbroad} × in der Kürzung berücksichtigt, dort änderbar.</${Hint}>`}

@@ -237,7 +237,7 @@ function layout(surface, trip, images) {
     item('Tankbelege', plates.length ? `Kfz ${plates.join(', ')}` : '', s.fuel, refs('FUEL'));
     subtotal(s.travelTotal);
 
-    heading('4. UNTERBRINGUNGSKOSTEN');
+    heading('4. ÜBERNACHTUNGSKOSTEN');
     item('lt. beiliegenden Hotelrechnungen', '', s.hotel, refs('HOTEL'));
     const flat = [
       trip.lodgingFlatNightsDomestic > 0 ? `Inland ${trip.lodgingFlatNightsDomestic} × ${Money.format(r.lodgingFlat)} €` : null,
