@@ -107,19 +107,19 @@ function useBlobUrl(name) {
   return url;
 }
 
-const plain = (v) => (v === 0 ? '' : Money.format(v));
 const Icon = ({ n }) => html`<span class="ico" aria-hidden="true">${n}</span>`;
 
 // ------------------------------------------------------------------ Eingabefelder
 
-function NumberField({ label, value, onValue, suffix = '€', inputmode = 'decimal' }) {
+function NumberField({ label, value, onValue, suffix = '€', inputmode = 'decimal', format = Money.format }) {
+  const plain = (v) => (v === 0 ? '' : format(v));
   const [text, setText] = useState(plain(value));
   const focused = useRef(false);
   useEffect(() => { if (!focused.current) setText(plain(value)); }, [value]);
   const bad = Money.parse(text) == null;
   return html`<label class="field ${bad ? 'error' : ''}">
     <span class="lbl">${label}</span>
-    <span class="row"><input inputmode=${inputmode} value=${text} placeholder="0,00"
+    <span class="row"><input inputmode=${inputmode} value=${text} placeholder=${format(0)}
       onFocus=${() => { focused.current = true; }}
       onBlur=${() => { focused.current = false; setText(plain(value)); }}
       onInput=${(e) => { setText(e.target.value); const v = Money.parse(e.target.value); if (v != null) onValue(Money.round(v)); }} />
@@ -239,7 +239,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.13';
+const APP_VERSION = '1.14';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -368,6 +368,23 @@ function PositionField({ trip, position, label, set, onReceipts }) {
   </div>`;
 }
 
+/** Frage nach dem Hotel-Frühstück; onAnswer erhält die Anzahl der Frühstücke. */
+function BreakfastQuestion({ trip, onAnswer }) {
+  const nights = C.nightsOf(trip);
+  const [count, setCount] = useState(nights);
+  useEffect(() => setCount(nights), [nights]);
+  const n = Math.min(count, nights);
+  return html`<div>
+    <p><b>War im Hotel Frühstück dabei?</b></p>
+    <${Hint}>${nights === 1 ? '1 Übernachtung' : `${nights} Übernachtungen`}. Für jedes Frühstück, das der Arbeitgeber bezahlt, z. B. über die Hotelrechnung, wird die Verpflegungspauschale gekürzt.</${Hint}>
+    ${nights > 1 && html`<${IntField} label="Anzahl Frühstücke" value=${n} suffix="×" onValue=${setCount} />`}
+    <div class="row-center">
+      <button class="outline" disabled=${n === 0} onClick=${() => onAnswer(n)}>Ja, ${n} × Frühstück</button>
+      <button class="text" onClick=${() => onAnswer(0)}>Kein Frühstück</button>
+    </div>
+  </div>`;
+}
+
 function DaysRow({ label, days, rate, amount, unit = 'Tg.', onDays }) {
   return html`<div class="days-row">
     <div class="grow"><${IntField} label=${label} value=${days} onValue=${onDays} suffix=${unit} /></div>
@@ -476,6 +493,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
   const [countryTarget, setCountryTarget] = useState(null);
   const [yearPicker, setYearPicker] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [askBreakfast, setAskBreakfast] = useState(false);
   const [busy, setBusy] = useState(false);
   const [expand3, setExpand3] = useState(false);
   const [expand4, setExpand4] = useState(false);
@@ -500,10 +518,13 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
   // Erstes leeres Pflichtfeld in den sichtbaren Bereich holen
   useEffect(() => { if (showMissing) document.querySelector('label.field.error input')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [showMissing]);
   const share = (t) => { if (!startPdf(t)) setShowMissing(true); };
-  const finish = () => {
-    const done = { ...trip, completedAt: Dates.today() };
+  const finish = (current = trip) => {
+    const done = { ...current, completedAt: Dates.today() };
     if (!startPdf(done, () => set((t) => ({ ...t, completedAt: done.completedAt })))) setShowMissing(true);
   };
+
+  // Vor dem Fertigstellen: offene Frühstücksfrage, dann fehlende Signatur
+  const signOrFinish = (current) => (current.signatureFile ? finish(current) : setConfirmFinish(true));
 
   const sd = Dates.parse(trip.startDate), ed = Dates.parse(trip.endDate);
   const oneDay = sd != null && sd === ed;
@@ -610,13 +631,13 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         <${Sub}>Pkw-Kosten (Privat-Fahrzeug)</${Sub}>
         <${Chips} options=${Object.entries(VEHICLES)} value=${trip.vehicleType} onChange=${(v) => set((t) => ({ ...t, vehicleType: v, kmRateOverride: null }))} />
         <div class="two">
-          <${NumberField} label="gefahrene km" value=${trip.kmDriven} suffix="km" onValue=${(v) => set((t) => ({ ...t, kmDriven: v }))} />
+          <${NumberField} label="gefahrene km" value=${trip.kmDriven} suffix="km" format=${Money.formatKm} onValue=${(v) => set((t) => ({ ...t, kmDriven: v }))} />
           <${NumberField} label="Satz je km" value=${s.kmRate} onValue=${(v) => set((t) => {
             const std = t.vehicleType === 'CAR' ? r.kmCar : r.kmOther;
             return { ...t, kmRateOverride: v === std ? null : v };
           })} />
         </div>
-        <${AmountLine} label=${`Pkw: ${Money.format(trip.kmDriven)} km × ${Money.format(s.kmRate)} €`} amount=${s.car} />
+        <${AmountLine} label=${`Pkw: ${Money.formatKm(trip.kmDriven)} km × ${Money.format(s.kmRate)} €`} amount=${s.car} />
         <${PositionField} trip=${trip} position="TAXI" label="Taxi" set=${set} onReceipts=${onReceipts} />
         <${PositionField} trip=${trip} position="FUEL" label="Tankbelege" set=${set} onReceipts=${onReceipts} />
         <${Hint}>Tankbelege z. B. für Dienst- oder Mietwagen; bei Abrechnung nach km nicht zusätzlich ansetzen. Kfz-Kennzeichen wird je Beleg erfasst.</${Hint}>
@@ -625,6 +646,8 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
 
       <${Section} title="4. Unterbringungskosten" icon="🛏">
         <${PositionField} trip=${trip} position="HOTEL" label="lt. beiliegenden Hotelrechnungen" set=${set} onReceipts=${onReceipts} />
+        ${C.needsBreakfastAnswer(trip) && html`<div class="question"><${BreakfastQuestion} trip=${trip} onAnswer=${(n) => set((t) => C.withBreakfasts(t, n))} /></div>`}
+        ${trip.breakfastAnswer && !C.needsBreakfastAnswer(trip) && html`<${Hint}>Frühstück: ${trip.breakfastsDomestic + trip.breakfastsAbroad} × in der Kürzung berücksichtigt, dort änderbar.</${Hint}>`}
         <${Sub}>lt. Pauschbeträgen</${Sub}>
         <${Hint}>Nur bei Erstattung durch den Arbeitgeber, ohne Hotelrechnung.</${Hint}>
         ${(!trip.abroad || trip.lodgingFlatNightsDomestic > 0) && html`<${IntField} label=${`Nächte Inland × ${Money.format(r.lodgingFlat)} €`}
@@ -686,7 +709,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
 
       ${trip.completedAt && html`<${Hint}>Fertiggestellt am ${Dates.display(trip.completedAt)}. Änderungen sind weiterhin möglich; danach erneut fertigstellen.</${Hint}>`}
       <button class="outline full" onClick=${onPreview}>👁 PDF-Vorschau</button>
-      <button class="primary full big" disabled=${busy} onClick=${() => { if (requiredOk()) (trip.signatureFile ? finish() : setConfirmFinish(true)); }}>
+      <button class="primary full big" disabled=${busy} onClick=${() => { if (requiredOk()) (C.needsBreakfastAnswer(trip) ? setAskBreakfast(true) : signOrFinish(trip)); }}>
         ${busy ? 'PDF wird erstellt …' : '✓ Fertigstellen'}</button>
       <${Hint}>Erstellt das PDF und öffnet das Teilen-Menü (z. B. E-Mail). Mit * markierte Felder sind Pflichtfelder und rot hinterlegt, solange sie leer sind.</${Hint}>
       <p class="copyright">© ${new Date().getFullYear()} tnSoft</p>
@@ -701,6 +724,13 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
     </footer>
 
     ${pdfDialog}
+    ${askBreakfast && html`<${Modal} title="Frühstück im Hotel" onClose=${() => setAskBreakfast(false)}
+      actions=${html`<button class="text" onClick=${() => setAskBreakfast(false)}>Zurück</button>`}>
+      <${BreakfastQuestion} trip=${trip} onAnswer=${(n) => {
+        setAskBreakfast(false);
+        set((t) => C.withBreakfasts(t, n));
+        signOrFinish(C.withBreakfasts(trip, n));
+      }} /></${Modal}>`}
     ${confirmFinish && html`<${Modal} title="Noch nicht unterschrieben" onClose=${() => setConfirmFinish(false)}
       actions=${html`<button class="text" onClick=${() => setConfirmFinish(false)}>Zurück</button>
         <button class="text" onClick=${() => { setConfirmFinish(false); finish(); }}>Ohne Signatur fertigstellen</button>`}>

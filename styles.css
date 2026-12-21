@@ -81,6 +81,7 @@ ul.missing { margin: 6px 0 0 18px; padding: 0; }
 .status { font-size: 13px; }
 .ok { color: var(--ok); } .warnc { color: var(--warn); } .err { color: var(--err); } .muted { color: var(--muted); }
 .small { font-size: 13px; } .medium { font-weight: 600; }
+.question { border: 1px solid var(--outline); border-radius: 12px; padding: 4px 12px 10px; margin: 8px 0; }
 .foreign { border-bottom: 1px solid var(--outline); padding-bottom: 8px; margin-bottom: 4px; }
 
 button.primary { background: var(--primary); color: var(--on-primary); border: 0; border-radius: 22px; padding: 10px 20px; font-weight: 600; min-height: 44px; }

@@ -18,6 +18,8 @@ export const VEHICLES = { CAR: 'Pkw', OTHER: 'Motorrad/Motorroller/E-Bike u. a.'
 export const Money = {
   round: (v) => Math.round((v + Number.EPSILON) * 100) / 100,
   format: (v) => (v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  /** Kilometer ohne überflüssige Nachkommastellen: „412“, „412,5“. */
+  formatKm: (v) => (v ?? 0).toLocaleString('de-DE', { maximumFractionDigits: 2 }),
   /** Akzeptiert "12,50", "12.50", "1.234,56" und leere Eingaben (= 0). */
   parse(text) {
     const t = String(text ?? '').trim().replace(/\s/g, '').replace('€', '');
@@ -120,7 +122,7 @@ export function normalizeTrip(t) {
     kmDriven: 0, vehicleType: 'CAR', kmRateOverride: null,
     lodgingFlatNightsDomestic: 0, lodgingFlatNightsAbroad: 0, lodgingFlatRateAbroad: 0,
     domOneDayTrips: 0, domArrivalDays: 0, domIntermediateDays: 0, domDepartureDays: 0,
-    breakfastsDomestic: 0, breakfastsAbroad: 0, breakfastAbroadRateOverride: null,
+    breakfastsDomestic: 0, breakfastsAbroad: 0, breakfastAbroadRateOverride: null, breakfastAnswer: '',
     lunchDinnersDomestic: 0, lunchDinnersAbroad: 0,
     advanceDate: '', advanceAmount: 0,
     amountOverrides: {}, receipts: [],
@@ -158,6 +160,37 @@ export function dayCounts(trip) {
   }
   const between = Math.round((ed - sd) / 86400000);
   return { oneDay: 0, arrival: 1, intermediate: between - 1, departure: 1 };
+}
+
+/** Kalendertage der Reise einschließlich An- und Abreisetag; 0 ohne gültige Reisezeit. */
+export function tripDays(trip) {
+  const sd = Dates.parse(trip.startDate), ed = Dates.parse(trip.endDate);
+  return sd == null || ed == null || ed < sd ? 0 : Math.round((ed - sd) / 86400000) + 1;
+}
+
+/** Zusatz hinter der Reisedauer im PDF, z. B. „ (3 Tage)“. */
+export function tripDaysText(trip) {
+  const n = tripDays(trip);
+  return n === 0 ? '' : n === 1 ? ' (1 Tag)' : ` (${n} Tage)`;
+}
+
+/** Übernachtungen der Reise. */
+export const nightsOf = (trip) => Math.max(0, tripDays(trip) - 1);
+
+/** Gilt eine Antwort noch? Ändern sich Nächte oder Inland/Ausland, wird neu gefragt. */
+const breakfastKey = (trip) => `${nightsOf(trip)}-${trip.abroad ? 'A' : 'I'}`;
+
+/** Hotelübernachtung ohne Antwort auf die Frühstücksfrage? Von Hand eingetragene Frühstücke gelten als Antwort. */
+export function needsBreakfastAnswer(trip) {
+  const hotel = amountOf(trip, 'HOTEL') !== 0 || trip.receipts.some((r) => r.position === 'HOTEL');
+  if (!hotel || nightsOf(trip) === 0) return false;
+  return trip.breakfastAnswer ? trip.breakfastAnswer !== breakfastKey(trip) : trip.breakfastsDomestic + trip.breakfastsAbroad === 0;
+}
+
+/** Trägt die Zahl der Hotel-Frühstücke (höchstens eines je Nacht) in die Kürzung ein. */
+export function withBreakfasts(trip, count) {
+  const n = Math.min(Math.max(0, count), nightsOf(trip));
+  return { ...trip, breakfastsDomestic: trip.abroad ? 0 : n, breakfastsAbroad: trip.abroad ? n : 0, breakfastAnswer: breakfastKey(trip) };
 }
 
 export function summarize(trip) {

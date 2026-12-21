@@ -4,7 +4,7 @@ Gleicher Funktionsumfang und gleiches PDF (Layout „F – Punktlinien“) wie d
 Läuft komplett auf dem Gerät: keine Anmeldung, keine Daten im Internet. Nach dem ersten Öffnen auch offline nutzbar.
 
 ## Android
-Die Android-App gibt es unter `android.html` (Download der signierten APK, aktuell Version 1.22).
+Die Android-App gibt es unter `android.html` (Download der signierten APK, aktuell Version 1.23).
 
 ## Auf dem iPhone/iPad installieren
 1. Die Internetadresse der App in **Safari** öffnen.

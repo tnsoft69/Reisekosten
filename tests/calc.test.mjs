@@ -71,6 +71,29 @@ const tests = {
     assert.deepEqual(C.missingRequired(trip(2026, { ...ok, receipts: [{ id: 'r', position: 'FUEL', amount: 50, licensePlate: '' }] })), ['Kfz-Kennzeichen bei Tankbeleg']);
     assert.deepEqual(C.missingRequired(trip(2026, { ...ok, receipts: [{ id: 'r', position: 'FUEL', amount: 50, licensePlate: 'M-AB 1' }] })), []);
   },
+  tripDaysAndKm() {
+    const t = trip(2026, { startDate: '2026-12-16', endDate: '2026-12-18' });
+    assert.equal(C.tripDaysText(t), ' (3 Tage)');
+    assert.equal(C.tripDaysText({ ...t, endDate: '2026-12-16' }), ' (1 Tag)');
+    assert.equal(C.tripDaysText({ ...t, endDate: '' }), ''); assert.equal(C.tripDaysText({ ...t, endDate: '2026-12-01' }), '');
+    assert.equal(C.tripDays(trip(2026, { startDate: '2026-12-30', endDate: '2027-01-02' })), 4);
+    assert.equal(C.Money.formatKm(412), '412'); assert.equal(C.Money.formatKm(412.5), '412,5'); assert.equal(C.Money.formatKm(1234), '1.234'); assert.equal(C.Money.formatKm(0), '0');
+  },
+  hotelBreakfast() {
+    const base = C.applyAutoDays(trip(2026, { startDate: '2026-05-04', endDate: '2026-05-06' }));
+    assert.equal(C.needsBreakfastAnswer(base), false);                                  // kein Hotel
+    const hotel = { ...base, receipts: [rc('h', 'HOTEL', 200)] };
+    assert.equal(C.needsBreakfastAnswer(hotel), true);
+    assert.equal(C.needsBreakfastAnswer({ ...base, amountOverrides: { HOTEL: 90 } }), true);
+    assert.equal(C.needsBreakfastAnswer({ ...hotel, endDate: '2026-05-04' }), false);   // keine Nacht
+    assert.equal(C.needsBreakfastAnswer({ ...hotel, breakfastsDomestic: 1 }), false);   // von Hand eingetragen
+    const yes = C.withBreakfasts(hotel, 5); assert.equal(yes.breakfastsDomestic, 2); eq(C.summarize(yes).cutTotal, 11.2);
+    assert.equal(C.needsBreakfastAnswer(yes), false);
+    const no = C.withBreakfasts(hotel, 0); eq(C.summarize(no).cutTotal, 0); assert.equal(C.needsBreakfastAnswer(no), false);
+    assert.equal(C.needsBreakfastAnswer({ ...yes, endDate: '2026-05-07' }), true);      // andere Reisezeit
+    const at = C.withDestination(yes, 'Wien'); assert.equal(C.needsBreakfastAnswer(at), true);
+    const at2 = C.withBreakfasts(at, 2); assert.equal(at2.breakfastsDomestic, 0); assert.equal(at2.breakfastsAbroad, 2); eq(C.summarize(at2).cutTotal, 20);
+  },
   receiptText() {
     const P = C.parseReceiptText;
     assert.deepEqual(P('REWE Markt GmbH\nBananen 1,99\nWasser 6x1,5l 3,54\nPfand 1,50\nSUMME EUR 9,52\nGegeben Bar 20,00\nRückgeld 10,48\nMwSt 7% 0,52 Netto 7,48\n12.03.2026 14:22'), { amount: 9.52, date: '2026-03-12' });

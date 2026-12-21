@@ -1,7 +1,7 @@
 // PDF im Layout „F – Punktlinien“, Aufbau wie PdfExporter.kt der Android-App.
 // Die Seiten werden über eine kleine Zeichenschicht erzeugt: einmal als PDF (jsPDF) und
 // einmal als Bilder für die Vorschau – so sieht die Vorschau genau wie das PDF aus.
-import { Dates, Money, POSITIONS, POSITION_KEYS, VEHICLES, summarize } from './calc.js';
+import { Dates, Money, POSITIONS, POSITION_KEYS, VEHICLES, summarize, tripDaysText } from './calc.js';
 import { getFile } from './db.js';
 
 const W = 595, H = 842;
@@ -199,7 +199,7 @@ function layout(surface, trip, images) {
     text('REISEKOSTENABRECHNUNG', X0, P.titleCaps); y += 16;
     y += 4; // Firma steht nur in der Fußzeile
     const place = trip.destination + (trip.abroad && trip.country.trim() ? ` (${trip.country})` : '');
-    const duration = `${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr`;
+    const duration = `${Dates.display(trip.startDate)}, ${trip.startTime || '__:__'} Uhr – ${Dates.display(trip.endDate)}, ${trip.endTime || '__:__'} Uhr${tripDaysText(trip)}`;
     for (const [label, value] of [['Reisender:', trip.traveler], ['Ort:', place], ['Reisezweck:', trip.purpose], ['Reisedauer:', duration]]) {
       text(label, X0, P.head);
       text(fit(value || '', X1 - X0 - HEAD_VALUE_X, P.head), X0 + HEAD_VALUE_X, P.head);
@@ -231,7 +231,7 @@ function layout(surface, trip, images) {
 
     heading('3. FAHRTKOSTEN');
     item('Bahn, öffentliche Verkehrsmittel', '', s.publicTransport, refs('PUBLIC_TRANSPORT'));
-    item(`${VEHICLES[trip.vehicleType]} (privat)`, `${Money.format(trip.kmDriven)} km × ${Money.format(s.kmRate)} €`, s.car);
+    item(`${VEHICLES[trip.vehicleType]} (privat)`, `${Money.formatKm(trip.kmDriven)} km × ${Money.format(s.kmRate)} €`, s.car);
     item('Taxi', '', s.taxi, refs('TAXI'));
     const plates = [...new Set(trip.receipts.filter((x) => x.position === 'FUEL').map((x) => x.licensePlate).filter((x) => x && x.trim()))];
     item('Tankbelege', plates.length ? `Kfz ${plates.join(', ')}` : '', s.fuel, refs('FUEL'));
