@@ -1,6 +1,6 @@
 # Projektstand Reisekosten-App
 
-Stand: 21.12.2026 · Android-App **1.24** (versionCode 25) · Web-App **1.15** (iPhone/iPad)
+Stand: 22.12.2026 · Android-App **1.25** (versionCode 26) · Web-App **1.16** (iPhone/iPad)
 
 ## Überblick
 
@@ -11,8 +11,8 @@ und gleichem PDF-Layout:
 | | Android-App | Web-App (iPhone/iPad) |
 |---|---|---|
 | Technik | Kotlin 2.1, Jetpack Compose, Material 3 | Vanilla JS, Preact/htm, jsPDF, IndexedDB, PWA |
-| Version | 1.24 | 1.15 |
-| Bezug | `Reisekosten-App-1.24.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
+| Version | 1.25 | 1.16 |
+| Bezug | `Reisekosten-App-1.25.apk`, GitHub Pages `android.html` | https://tnsoft69.github.io/Reisekosten/ |
 | Größe | 12 MB | ca. 5 MB Texterkennung zusätzlich, einmalig geladen |
 
 Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die Android-App hat keine Internet-Berechtigung.
@@ -33,7 +33,7 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 - **Abschnitte:** 1 Verpflegungsmehraufwand Inland, 2 Verpflegungsmehraufwand Ausland, 3 Fahrtkosten
   (inkl. Tankbelege mit Pflicht-Kfz-Kennzeichen), 4 Übernachtungskosten (bis 1.23 „Unterbringungskosten“), 5 Nebenkosten, Kürzung Mahlzeiten,
   Vorschuss, Auszahlungsbetrag. Verpflegungstage automatisch aus der Reisezeit.
-- **Pauschalen:** Inland 2014–2026 (2027 vorläufig). Ausland: vollständige BMF-Ländertabellen 2023–2026
+- **Pauschalen:** Inland 2014–2027 (2027: § 9 Abs. 4a EStG, Fassung des Gesetzes vom 08.12.2026, und § 5 BRKG am 22.12.2026 geprüft, unverändert). Ausland 2027 vorläufig mit Werten 2026, Hinweis nur bei Auslandsreisen. Ausland: vollständige BMF-Ländertabellen 2023–2026
   (2026 mit BMF-Schreiben vom 05.12.2025 Eintrag für Eintrag abgeglichen, 214 Einträge, keine Abweichung).
   Nicht aufgeführte Länder: Hinweis auf Luxemburg-Satz. Übernachtungspauschale Ausland wird vorgeschlagen.
 - **Belege:** Foto (Kamera/Galerie), Kontrolle „Übernehmen“, Zuordnung zur Position, Status-Symbole.
@@ -57,7 +57,9 @@ Beide Apps speichern alles nur auf dem Gerät. Es gibt keinen Server, und die An
 
 ## Offene Punkte
 
-1. **Version 1.24 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Reisedauer fett mit Tagen, Frühstücksfrage, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
+0. **Auslandspauschalen 2027:** Am 22.12.2026 war kein BMF-Schreiben für 2027 auffindbar (Websuche; IHK München nennt noch das
+   Schreiben vom 05.12.2025; BMF-Seite blockt Abrufe aus der Cloud mit einer Captcha-Abfrage). Sobald es vorliegt: Tabelle ergänzen, siehe UEBERGABE.md.
+1. **Version 1.25 auf dem Gerät prüfen** (PDF-Kopf ohne Firmenzeile, Reisedauer fett mit Tagen, Frühstücksfrage, Android-PDF nur kompiliert; Web-PDF angesehen) (1.18 war die erste mit R8-Verkleinerung). Bestehende Reise öffnen und
    Beleg fotografieren; bei Problemen funktioniert 1.17 (gleicher Schlüssel). Neues Feld Firma und rote Pflichtfelder ansehen.
 2. **PDF-Dateiname am iPhone:** Thomas meldete einen anderen Namen als bei Android. Im Code identisch;
    in Web 1.7.1 wird beim Teilen kein Zusatztitel mehr mitgegeben. Screenshot/Bestätigung von Thomas steht aus.
@@ -80,5 +82,6 @@ Knopf Löschen · 1.18 APK 33 → 12 MB, Tabelle 2026 amtlich abgeglichen · 1.1
 Hinweis-Fenster bei fehlenden Pflichtfeldern · 1.20 PDF-Kopf linksbündig, Reisender/Ort/Reisezweck groß und fett,
 Dateiname mit Namen des Reisenden · 1.21 Firmenzeile oben im PDF entfernt (Firma nur noch in der Fußzeile)
 · 1.22 Reisedauer im PDF-Kopf groß und fett · 1.23 Zahl der Reisetage, Kilometer ohne Nachkommastellen, Frage nach Hotel-Frühstück
-· 1.24 Punkt 4 heißt „Übernachtungskosten“ statt „Unterbringungskosten“.
-Web-App: 1.0 … 1.15 jeweils parallel (Web 1.15 = Android 1.24).
+· 1.24 Punkt 4 heißt „Übernachtungskosten“ statt „Unterbringungskosten“
+· 1.25 Inland 2027 geprüft, Ausland 2027 als vorläufig gekennzeichnet.
+Web-App: 1.0 … 1.16 jeweils parallel (Web 1.16 = Android 1.25).

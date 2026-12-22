@@ -52,21 +52,32 @@ export const Dates = {
 
 // ------------------------------------------------------------------ Pauschalen
 export const FIRST_YEAR = 2014;
-export const LAST_VERIFIED_YEAR = 2026;
+// Inland 2027 geprüft: EStG in der Fassung des Gesetzes vom 08.12.2026
+export const LAST_DOMESTIC_YEAR = 2027;
+// Letztes Jahr mit amtlicher Ländertabelle (BMF-Schreiben)
+export const LAST_FOREIGN_YEAR = 2026;
 export const selectableYears = () => {
   const out = [];
-  for (let y = LAST_VERIFIED_YEAR + 1; y >= FIRST_YEAR; y--) out.push(y);
+  for (let y = LAST_FOREIGN_YEAR + 1; y >= FIRST_YEAR; y--) out.push(y);
   return out;
 };
 
-export function statusText(year) {
-  if (year > LAST_VERIFIED_YEAR) return `Für ${year} sind noch keine Werte hinterlegt – es gelten vorläufig die Werte von ${LAST_VERIFIED_YEAR}. Bitte prüfen.`;
+// Zusatz in der Jahresauswahl, z. B. „ (Ausland vorläufig)“
+export function yearSuffix(year) {
+  if (year > LAST_DOMESTIC_YEAR) return ' (vorläufig)';
+  return year > LAST_FOREIGN_YEAR ? ' (Ausland vorläufig)' : '';
+}
+
+// Hinweis zum Pauschalenjahr; fehlende Auslandssätze betreffen nur Auslandsreisen
+export function statusText(year, abroad) {
+  if (year > LAST_DOMESTIC_YEAR) return `Für ${year} sind noch keine Werte hinterlegt – es gelten vorläufig die Werte von ${LAST_DOMESTIC_YEAR}. Bitte prüfen.`;
+  if (year > LAST_FOREIGN_YEAR) return abroad ? `Für ${year} sind noch keine Auslandspauschalen hinterlegt – es gelten vorläufig die Werte von ${LAST_FOREIGN_YEAR}. Bitte prüfen.` : null;
   if (year < FIRST_YEAR) return `Vor 2014 galt ein anderes Reisekostenrecht. Es werden die Werte von ${FIRST_YEAR} verwendet.`;
   return null;
 }
 
 export function domesticRates(year) {
-  const y = Math.min(Math.max(year, FIRST_YEAR), LAST_VERIFIED_YEAR);
+  const y = Math.min(Math.max(year, FIRST_YEAR), LAST_DOMESTIC_YEAR);
   return y <= 2019
     ? { year, mealSmall: 12, mealLarge: 24, breakfastCut: 4.8, lunchDinnerCut: 9.6, kmCar: 0.3, kmOther: 0.2, lodgingFlat: 20 }
     : { year, mealSmall: 14, mealLarge: 28, breakfastCut: 5.6, lunchDinnerCut: 11.2, kmCar: 0.3, kmOther: 0.2, lodgingFlat: 20 };
@@ -89,7 +100,8 @@ export function foreignRates(year) {
   return [];
 }
 export function foreignSource(year) {
-  if (year >= 2026) return 'BMF-Schreiben vom 05.12.2025';
+  if (year > LAST_FOREIGN_YEAR) return `vorläufig Werte ${LAST_FOREIGN_YEAR}, BMF-Schreiben vom 05.12.2025`;
+  if (year === 2026) return 'BMF-Schreiben vom 05.12.2025';
   if (year === 2025) return 'BMF-Schreiben vom 02.12.2024';
   if (year === 2024) return 'BMF-Schreiben vom 21.11.2023';
   if (year === 2023) return 'BMF-Schreiben vom 23.11.2022';

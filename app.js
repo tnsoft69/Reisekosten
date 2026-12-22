@@ -239,7 +239,7 @@ function BackupDialog({ onClose, onImported }) {
   </${Modal}>`;
 }
 
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 
 function InfoDialog({ onClose }) {
   return html`<${Modal} title="Hinweise" onClose=${onClose} actions=${html`<button class="primary" onClick=${onClose}>Verstanden</button>`}>
@@ -393,7 +393,7 @@ function DaysRow({ label, days, rate, amount, unit = 'Tg.', onDays }) {
 }
 
 function ForeignLineEditor({ title, line, amount, rates, large, onChange, onTable }) {
-  const names = (rates.length ? rates : C.foreignRates(C.LAST_VERIFIED_YEAR)).map((r) => r.displayName);
+  const names = (rates.length ? rates : C.foreignRates(C.LAST_FOREIGN_YEAR)).map((r) => r.displayName);
   return html`<div class="foreign">
     <${Sub}>${title}</${Sub}>
     <div class="row-center">
@@ -504,7 +504,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
   const foreignSource = C.foreignSource(trip.rateYear);
   const setAuto = (change) => set((t) => C.applyAutoDays(change(t)));
   const used = useMemo(() => trips.filter((t) => t.id !== trip.id).map((t) => t.destination).filter(Boolean), [trips, trip.id]);
-  const tableNames = (foreignRates.length ? foreignRates : C.foreignRates(C.LAST_VERIFIED_YEAR)).map((x) => x.displayName);
+  const tableNames = (foreignRates.length ? foreignRates : C.foreignRates(C.LAST_FOREIGN_YEAR)).map((x) => x.displayName);
   const counts = C.dayCounts(trip);
 
   const [pdfDialog, startPdf] = usePdfShare();
@@ -589,7 +589,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
         </div>
         <div class="row-center"><span class="grow">Pauschalen des Jahres</span>
           <button class="outline" onClick=${() => setYearPicker(true)}>${trip.rateYear}</button></div>
-        ${C.statusText(trip.rateYear) && html`<${Hint} warn>${C.statusText(trip.rateYear)}</${Hint}>`}
+        ${C.statusText(trip.rateYear, trip.abroad) && html`<${Hint} warn>${C.statusText(trip.rateYear, trip.abroad)}</${Hint}>`}
         <${Hint}>Inland ${trip.rateYear}: ${Money.format(r.mealSmall)} € (>8 Std./An-/Abreise), ${Money.format(r.mealLarge)} € (24 Std.), Frühstück –${Money.format(r.breakfastCut)} €, Mittag/Abend –${Money.format(r.lunchDinnerCut)} €, Pkw ${Money.format(r.kmCar)} €/km</${Hint}>
         <${Hint}>${counts == null
           ? `Verpflegungspauschalen: Beginn und Ende (bei eintägigen Reisen mit Uhrzeit) eintragen – sie werden dann automatisch in Punkt ${trip.abroad ? 2 : 1} übernommen.`
@@ -739,7 +739,7 @@ function TripEdit({ trip, trips, set, onBack, onReceipts, onPreview }) {
     ${yearPicker && html`<${Modal} title="Jahr der Pauschalen" onClose=${() => setYearPicker(false)}
       actions=${html`<button class="text" onClick=${() => setYearPicker(false)}>Schließen</button>`}>
       <ul class="pick">${C.selectableYears().map((y) => html`<li class=${y === trip.rateYear ? 'sel' : ''}
-        onClick=${() => { setAuto((t) => ({ ...t, rateYear: y })); setYearPicker(false); }}>${y}${y > C.LAST_VERIFIED_YEAR ? ' (vorläufig)' : ''}</li>`)}</ul>
+        onClick=${() => { setAuto((t) => ({ ...t, rateYear: y })); setYearPicker(false); }}>${y}${C.yearSuffix(y)}</li>`)}</ul>
     </${Modal}>`}
 
     ${countryTarget && html`<${CountryPicker} rates=${foreignRates} source=${foreignSource} onClose=${() => setCountryTarget(null)}

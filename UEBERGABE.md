@@ -82,5 +82,6 @@ INTERNET/ACCESS_NETWORK_STATE per `tools:node="remove"` entfernt. Rechenlogik re
   Logik: Namen kürzen (Slowakei, Tschechien, Vereinigtes Königreich, Vereinigte Staaten (USA), Südkorea …),
   Paris-Ort als „Paris u. Dép. 77, 78, 91–95“. Amtliche Kontrolle 2026: BMF-Schreiben vom 05.12.2025
   (PDF bei `www.ihk-muenchen.de`, Host in der Umgebung freigegeben).
-- Neues Jahr: Tabelle ergänzen in `domain/Rates.kt` **und** `data.js`/`calc.js`, `LAST_VERIFIED_YEAR` erhöhen,
+- Neues Jahr: Tabelle ergänzen in `domain/Rates.kt` **und** `data.js`/`calc.js`, `LAST_FOREIGN_YEAR` (Ausland)
+  bzw. `LAST_DOMESTIC_YEAR` (Inland) erhöhen, `foreign()`/`foreignSource()` um das neue Jahr ergänzen,
   Tests anpassen.
